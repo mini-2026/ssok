@@ -49,9 +49,9 @@ function render(){
   hd.innerHTML=`<h1>쏙</h1><button type="button" class="ib" data-a="search" aria-label="찾기">${ic('search')}</button><button type="button" class="ib" data-a="hmenu" aria-label="메뉴 (백업·폴더 순서)">${ic('more')}</button>`;
   const inbox=inFolder(null);
   if(!S.folders.length&&!S.items.length){
-   mn.innerHTML=demoBar+`<div class="empty"><div class="big">${ic('shot')}</div><h2>캡처를 폴더별로 모아 보세요</h2><p>앨범에 섞인 캡처를 가져와서<br>요리법·쇼핑처럼 폴더로 나눠 둘 수 있어요</p><button type="button" class="go" data-a="import">${ic('shot')}캡처 가져오기</button>
+   mn.innerHTML=demoBar+`<div class="empty"><div class="big">${ic('shot')}</div><h2>캡처를 폴더별로 모아 둬요</h2><p>앨범에 섞인 캡처를 가져와서<br>요리법·쇼핑처럼 폴더로 나눠 둘 수 있어요</p><button type="button" class="go" data-a="import">${ic('shot')}캡처 가져오기</button>
    <div class="lbl">자주 쓰는 폴더 바로 만들기</div><div class="chips">${SUGGEST.map(n=>`<button type="button" class="chip" data-a="quick" data-n="${n}">+ ${n}</button>`).join('')}</div>
-   <p style="margin-top:20px"><button type="button" class="link" data-a="demoOn">예시로 둘러보기</button></p><p><button type="button" class="link" data-a="restore">백업 파일로 되살리기</button></p></div>`;renderSelBar();return;}
+   <p style="margin-top:20px"><button type="button" class="link" data-a="demoOn">예시로 둘러보기</button></p><p><button type="button" class="link" data-a="restore">백업 불러오기</button></p></div>`;renderSelBar();return;}
   mn.innerHTML=demoBar+bakBanner()+(inbox.length?`<button type="button" class="inbox" data-a="open" data-id="">${ic('inbox')}<span><b>정리 안 한 캡처 ${inbox.length}장</b><small>눌러서 폴더로 옮겨 주세요</small></span></button>`:'')+
   `<div class="grid">${S.folders.map(f=>{const its=inFolder(f.id),c=its.slice(0,4);return `<button type="button" class="fd" data-a="open" data-id="${esc(f.id)}"><div class="cov ${c.length<2?'one':''}">${c.length?c.map(i=>`<img src="${src(i,'thumb')}" alt="" loading="lazy">`).join(''):`<div class="ph" style="background:${esc(f.color)}">${ic('folder')}</div>`}</div><div class="nm"><b>${f.pin?`<span class="pin" aria-label="고정">${ic('pin')}</span>`:''}${esc(f.name)}</b><small>${its.length}장</small></div></button>`}).join('')}
   <button type="button" class="fd add" data-a="newFolder">${ic('plus')}새 폴더</button></div>`;
@@ -67,7 +67,7 @@ function render(){
   }
   const q=S.q.trim().toLowerCase();
   const res=q?S.items.filter(i=>(i.memo||'').toLowerCase().includes(q)||fname(i.folderId).toLowerCase().includes(q)||(i.text||'').toLowerCase().includes(q)).sort((a,b)=>b.added-a.added):[];
-  mn.innerHTML=demoBar+(q?(res.length?`<div class="res-h">${res.length}장 찾았어요</div><div class="shots">${res.map(shot).join('')}</div>`:`<div class="empty"><h2>찾는 캡처가 없어요</h2><p>다른 낱말로 찾아보세요</p></div>`)
+  mn.innerHTML=demoBar+(q?(res.length?`<div class="res-h">${res.length}장 찾았어요</div><div class="shots">${res.map(shot).join('')}</div>`:`<div class="empty"><h2>찾는 캡처가 없어요</h2><p>다른 낱말로 찾아 주세요</p></div>`)
    :`<div class="tip">${canOcr?'캡처 속 글자(예: 김치찌개), 메모, 폴더 이름으로 찾을 수 있어요.':'메모와 폴더 이름으로 찾을 수 있어요. 캡처 속 글자로 찾기는 안드로이드 앱에서 돼요.'}</div>`);
  }
  renderSelBar();
@@ -166,7 +166,7 @@ window.onOcr=async(id,text)=>{ocrBusy=null;const it=S.items.find(x=>x.id===id);
  nextOcr()};
 
 async function moveItems(ids,fid){const moved=[];for(const id of ids){const it=S.items.find(x=>x.id===id);if(it&&it.folderId!==fid){moved.push([it,it.folderId]);it.folderId=fid;await saveItem(it)}}
- S.sel=null;render();if(moved.length)toast(`${fname(fid)}(으)로 ${moved.length}장 옮겼어요`,'되돌리기',async()=>{for(const[it,old]of moved){it.folderId=old;await saveItem(it)}render()});else toast('이미 이 폴더에 있어요')}
+ S.sel=null;render();if(moved.length)toast(`${ro(fname(fid))} ${moved.length}장 옮겼어요`,'되돌리기',async()=>{for(const[it,old]of moved){it.folderId=old;await saveItem(it)}render()});else toast('이미 이 폴더에 있어요')}
 let delTimer=null,delGone=[];
 async function flushDel(){clearTimeout(delTimer);const g=delGone;delGone=[];if(S.demo)return;for(const x of g){await DB.del('items',x.id);freeUrls(x)}}
 async function delItems(ids){await flushDel();const gone=S.items.filter(i=>ids.includes(i.id));S.items=S.items.filter(i=>!ids.includes(i.id));S.sel=null;render();delGone=gone;
@@ -235,6 +235,8 @@ async function takeWebShare(){if(!/[?&]shared=1/.test(location.search)||!('cache
 
 /* ---------- 폴더 순서·고정 ---------- */
 const ford=f=>f.order??f.created;
+// 받침에 맞게 '로/으로' (예: 쇼핑으로, 요리법으로, 여행으로)
+const ro=w=>{const c=String(w).charCodeAt(String(w).length-1)-0xAC00;if(c<0||c>11171)return w+'(으)로';const j=c%28;return w+(j===0||j===8?'로':'으로')};
 function sortF(){S.folders.sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||ford(a)-ford(b))}
 function orderSheet(){
  const draw=sh=>{sh.querySelector('.ord').innerHTML=S.folders.map((f,i)=>{const pv=S.folders[i-1],nx=S.folders[i+1];const upOk=pv&&!!pv.pin===!!f.pin,dnOk=nx&&!!nx.pin===!!f.pin;
@@ -295,7 +297,7 @@ function download(blob,name){const u=URL.createObjectURL(blob),a=document.create
 async function sendBlob(b,onStep){if(!Bridge.bakStart())return false;const C=3<<20;
  for(let o=0;o<b.size;o+=C){const d=await blobToData(b.slice(o,o+C));if(!Bridge.bakWrite(d.slice(d.indexOf(',')+1))){return false}onStep&&onStep(Math.min(o+C,b.size),b.size)}return true}
 
-/* ---------- 백업·되살리기 (캡처·폴더·메모를 파일 한 개로) ---------- */
+/* ---------- 백업·불러오기 (캡처·폴더·메모를 파일 한 개로) ---------- */
 const MAGIC='SSOKBAK1',BAK_MAX=2000*1024*1024;
 const mb=n=>n>=1024*1024*1024?(n/1073741824).toFixed(1)+'GB':(n/1048576).toFixed(n<10485760?1:0)+'MB';
 const lastBak=()=>{try{return +localStorage.getItem('ssok_bak')||0}catch(e){return 0}};
@@ -303,13 +305,13 @@ function bakBanner(){if(S.demo||S.items.length<30)return'';const l=lastBak(),now
  if(now-z<14*D)return'';const newer=S.items.filter(i=>i.added>l).length;if(l&&(now-l<30*D||newer<10))return'';
  return `<div class="bak">${ic('save')}<span><b>${l?`백업한 지 ${Math.floor((now-l)/D)}일 지났어요`:'아직 백업한 적이 없어요'}</b><small>휴대폰을 바꾸거나 앱을 지우면 캡처가 사라져요</small></span><button type="button" class="go" data-a="bakNow">백업</button><button type="button" class="ib" data-a="bakLater" aria-label="나중에 하기">${ic('x')}</button></div>`}
 function homeMenu(){const l=lastBak();
- sheet(`<h3>메뉴</h3><div class="menu"><button type="button" class="go2" data-m="bak">${ic('save')}<span>백업 파일 만들기<small>${l?`마지막 백업 ${fmt.format(l)}`:'아직 백업한 적이 없어요'}</small></span></button><button type="button" class="go2" data-m="res">${ic('load')}<span>백업 파일로 되살리기<small>지금 있는 캡처는 그대로 두고 더해요</small></span></button>${S.folders.length>1?`<button type="button" class="go2" data-m="order">${ic('up')}폴더 순서 바꾸기</button>`:''}</div>`,(sh,o)=>sh.addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.m;if(!m)return;o.close();
+ sheet(`<h3>메뉴</h3><div class="menu"><button type="button" class="go2" data-m="bak">${ic('save')}<span>백업 파일로 저장<small>${l?`마지막 백업 ${fmt.format(l)}`:'아직 백업한 적이 없어요'}</small></span></button><button type="button" class="go2" data-m="res">${ic('load')}<span>백업 불러오기<small>지금 있는 캡처는 그대로 두고 더해요</small></span></button>${S.folders.length>1?`<button type="button" class="go2" data-m="order">${ic('up')}폴더 순서 바꾸기</button>`:''}</div>`,(sh,o)=>sh.addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.m;if(!m)return;o.close();
   if(m==='bak')backupSheet();else if(m==='res')bakIn.click();else if(m==='order')orderSheet()}))}
 function backupSheet(){if(S.demo){toast('예시를 닫은 뒤에 백업해 주세요');return}
  const its=S.items.filter(i=>i.full instanceof Blob);if(!its.length&&!S.folders.length){toast('아직 백업할 캡처가 없어요');return}
  const size=its.reduce((n,i)=>n+i.full.size+(i.thumb instanceof Blob?i.thumb.size:0),0);
  if(size>BAK_MAX){toast(`캡처가 너무 많아요 (${mb(size)}). 백업은 ${mb(BAK_MAX)}까지 돼요. 안 쓰는 캡처를 지운 뒤 다시 해 주세요`);return}
- sheet(`<h3>백업 파일 만들기</h3><p>캡처 ${its.length}장 · 폴더 ${S.folders.length}개 · 메모를 파일 한 개(약 ${mb(size)})로 저장해요.</p><div class="tip">휴대폰을 바꾸거나 앱을 지운 뒤에 '백업 파일로 되살리기'로 그대로 되살릴 수 있어요. 드라이브 같은 다른 곳에 옮겨 두면 더 안전해요.</div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">저장하기</button></div>`,
+ sheet(`<h3>백업 파일로 저장</h3><p>캡처 ${its.length}장 · 폴더 ${S.folders.length}개 · 메모를 파일 한 개(약 ${mb(size)})로 저장해요.</p><div class="tip">휴대폰을 바꾸거나 앱을 지운 뒤에 '백업 불러오기'로 그대로 옮길 수 있어요. 드라이브 같은 다른 곳에 옮겨 두면 더 안전해요.</div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">저장하기</button></div>`,
   (sh,o)=>sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;o.close();if(b.dataset.ok)makeBackup(its)}))}
 async function makeBackup(its){if(busy)return;busy=true;
  try{await flushDel();const blobs=[],meta=[];let off=0;const add=b=>{const r=[off,b.size,b.type||'image/png'];blobs.push(b);off+=b.size;return r};
@@ -326,6 +328,7 @@ async function makeBackup(its){if(busy)return;busy=true;
 function bakDone(){try{localStorage.setItem('ssok_bak',String(Date.now()))}catch(e){}render();toast('백업 파일을 저장했어요')}
 window.onBakSaved=r=>{if(r>0)bakDone();else if(r<0)toast('백업 파일을 저장하지 못했어요');else toast('백업을 취소했어요')};
 
+if(window.APP_INFO)APP_INFO.backup={save:()=>backupSheet(),open:()=>bakIn.click()}; // 버전 정보 창의 '내 기록 백업'
 const bakIn=document.createElement('input');bakIn.type='file';bakIn.accept='.ssok,application/octet-stream';bakIn.className='hide';document.body.appendChild(bakIn);
 bakIn.onchange=()=>{const f=bakIn.files[0];bakIn.value='';if(f)readBackup(f)};
 const ID=/^[a-z0-9]{1,30}$/,IMG=/^image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp)$/;
@@ -351,15 +354,15 @@ async function readBackup(file){
    full:file.slice(h.base+m.f[0],h.base+m.f[0]+m.f[1],m.f[2]),thumb:m.t?file.slice(h.base+m.t[0],h.base+m.t[0]+m.t[1],m.t[2]):null})}
  if(!add.length&&!newF.length){toast(skip?'백업에 있는 캡처가 이미 모두 있어요':'불러올 캡처가 없어요');return}
  const note=[skip&&`이미 있는 ${skip}장은 건너뛰어요`,broken&&`망가진 ${broken}장은 빼요`].filter(Boolean).join(' · ');
- sheet(`<h3>백업 파일로 되살릴까요?</h3><p>캡처 ${add.length}장${newF.length?`과 폴더 ${newF.length}개`:''}를 더해요. 지금 있는 캡처와 폴더는 그대로 둬요.</p>${note?`<div class="tip">${note}</div>`:''}<div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">되살리기</button></div>`,
+ sheet(`<h3>백업을 불러올까요?</h3><p>캡처 ${add.length}장${newF.length?`과 폴더 ${newF.length}개`:''}를 더해요. 지금 있는 캡처와 폴더는 그대로 둬요.</p>${note?`<div class="tip">${note}</div>`:''}<div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">불러오기</button></div>`,
   (sh,o)=>sh.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;o.close();if(!b.dataset.ok)return;
    if(S.demo)demoOff();await flushDel();let fail=0,k=0;
    for(const f of newF){S.folders.push(f);await DB.put('folders',f)}sortF();
    for(const it of add){if(!it.thumb){const t=await makeThumb(it.full);if(!t){fail++;continue}it.thumb=t.thumb;if(!it.w){it.w=t.w;it.h=t.h}}
     // 파일 조각이 아니라 실제 내용으로 저장해요 (백업 파일을 지워도 남게)
     it.full=new Blob([await it.full.arrayBuffer()],{type:it.full.type});it.thumb=new Blob([await it.thumb.arrayBuffer()],{type:it.thumb.type});
-    if(!await DB.put('items',it)){fail++;continue}S.items.push(it);if(++k%20===0)toast(`되살리는 중… ${k}/${add.length}`)}
-   render();toast(fail?`캡처 ${k}장을 되살렸어요 · ${fail}장은 저장 공간이 부족해서 못 했어요`:`캡처 ${k}장을 되살렸어요`);
+    if(!await DB.put('items',it)){fail++;continue}S.items.push(it);if(++k%20===0)toast(`불러오는 중… ${k}/${add.length}`)}
+   render();toast(fail?`캡처 ${k}장을 불러왔어요 · ${fail}장은 저장 공간이 부족해서 못 했어요`:`캡처 ${k}장을 불러왔어요`);
    S.items.forEach(queueOcr);hashOld()}))}
 
 /* ---------- 이벤트 ---------- */

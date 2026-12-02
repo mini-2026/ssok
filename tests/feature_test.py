@@ -66,6 +66,10 @@ with sync_playwright() as p:
     d.value.save_as(OUT + '/b.ssok'); pg.wait_for_timeout(300)
     ok('백업 저장 안내', '백업 파일을 저장했어요' in body(pg))
     pg.click('[data-a=hmenu]'); ok('마지막 백업 날짜 표시', '마지막 백업' in body(pg)); pg.keyboard.press('Escape')
+    pg.click('#ver'); pg.wait_for_timeout(300)
+    ok('버전 정보 창에 백업 버튼', '내 기록 백업' in body(pg) and '백업 불러오기' in body(pg))
+    pg.click('text=백업 파일로 저장'); pg.wait_for_timeout(300)
+    ok('정보 창 백업 버튼이 백업 창을 엶', '캡처 3장' in body(pg)); pg.keyboard.press('Escape')
     ok('스크립트 오류 없음(1)', not errs, errs[:2])
     ctx.close()
 
