@@ -97,3 +97,23 @@ main{padding:4px 16px 140px;max-width:760px;margin:0 auto}
 .upd-row button{padding:10px 6px;font-weight:800;color:var(--ac)}
 .upd-row .upd-later{color:var(--sub)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pin svg{width:14px;height:14px;vertical-align:-2px;margin-right:3px;color:var(--ac)}
+.sub{font-size:14px;color:var(--sub);margin:4px 0 10px}
+.menu{display:flex;flex-direction:column;gap:8px}
+.menu button{display:flex;align-items:center;gap:10px;text-align:left;min-height:52px}
+.menu button svg{width:22px;height:22px;flex-shrink:0}
+.menu button span{display:flex;flex-direction:column}
+.menu small{font-size:13px;color:var(--sub);font-weight:400}
+.orow{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);min-height:52px}
+.orow b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow .ib{height:48px}.orow .ib:disabled{opacity:.25}
+.pairs{display:flex;flex-direction:column;gap:12px;max-height:46vh;overflow:auto}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pair img{width:100%;aspect-ratio:9/16;object-fit:cover;object-position:top;border-radius:8px;background:var(--line)}
+.pair small{grid-column:1/3;font-size:13px;color:var(--sub);text-align:right}
+.bak{display:flex;align-items:center;gap:10px;background:#FFF4CC;color:#5A4500;border-radius:var(--r);padding:8px 4px 8px 12px;margin-bottom:12px}
+.bak>svg{width:22px;height:22px;flex-shrink:0}
+.bak span{flex:1;display:flex;flex-direction:column;min-width:0}
+.bak small{font-size:13px}
+.bak .go{min-height:44px;padding:0 14px}
+.bak .ib{height:48px;color:#5A4500}
