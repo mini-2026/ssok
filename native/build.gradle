@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+// 버전은 android/apktool.yml 한 곳에서만 바꿔요
+def yml = file('../android/apktool.yml').text
+def vCode = ((yml =~ /versionCode:\s*'?(\d+)/)[0][1]) as int
+def vName = ((yml =~ /versionName:\s*'?([0-9.]+)/)[0][1])
+
+android {
+    namespace 'io.github.mini2026.ssok'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.mini2026.ssok'
+        minSdk 24
+        targetSdk 34
+        versionCode vCode
+        versionName vName
+        resourceConfigurations += ['ko']
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    sourceSets { main { assets.srcDirs = ['../android/assets'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    dependenciesInfo { includeInApk false; includeInBundle false }
+    lint { checkReleaseBuilds false; abortOnError false }
+    packaging { resources { excludes += ['META-INF/*.version', 'META-INF/*.kotlin_module', 'kotlin/**', 'DebugProbesKt.bin'] } }
+}
+
+dependencies {
+    // 한글 글자 읽기: 폰의 Google Play 서비스 엔진을 써요 (앱 용량이 늘지 않고, 인터넷으로 보내지 않아요)
+    implementation 'com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1'
+}

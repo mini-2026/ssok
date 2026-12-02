@@ -1,0 +1,8 @@
+{
+ "name": "쏙",
+ "short_name": "쏙",
+ "description": "캡처를 폴더별로 모아 두는 앱",
+ "background_color": "#F4EFE6",
+ "theme_color": "#F4EFE6",
+ "share_target": {"action": "./?share", "method": "POST", "enctype": "multipart/form-data", "params": {"files": [{"name": "f", "accept": ["image/*"]}]}}
+}
