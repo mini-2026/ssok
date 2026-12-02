@@ -239,7 +239,7 @@ function sortF(){S.folders.sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||ford(a)-ford(b))
 function orderSheet(){
  const draw=sh=>{sh.querySelector('.ord').innerHTML=S.folders.map((f,i)=>{const pv=S.folders[i-1],nx=S.folders[i+1];const upOk=pv&&!!pv.pin===!!f.pin,dnOk=nx&&!!nx.pin===!!f.pin;
   return `<div class="orow"><b>${f.pin?`<span class="pin">${ic('pin')}</span>`:''}${esc(f.name)}</b><button type="button" class="ib" data-u="${i}" ${upOk?'':'disabled'} aria-label="${esc(f.name)} 위로">${ic('up')}</button><button type="button" class="ib" data-d="${i}" ${dnOk?'':'disabled'} aria-label="${esc(f.name)} 아래로">${ic('down')}</button></div>`}).join('')};
- sheet(`<h3>폴더 순서 바꾸기</h3><p class="sub">화살표를 누르면 바로 저장돼요. 고정한 폴더는 늘 맨 앞에 있어요.</p><div class="ord"></div><div class="row"><button type="button" class="go" data-x="1">다 했어요</button></div>`,(sh,o)=>{draw(sh);
+ sheet(`<h3>폴더 순서 바꾸기</h3><p class="sub">화살표를 누르면 바로 저장돼요. 고정한 폴더는 늘 맨 앞에 있어요.</p><div class="ord"></div><div class="row"><button type="button" class="go" data-x="1">완료</button></div>`,(sh,o)=>{draw(sh);
   sh.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x)return o.close();
    const i=+(b.dataset.u??b.dataset.d??-1),j=b.dataset.u!=null?i-1:i+1;const A=S.folders[i],B=S.folders[j];if(!A||!B||!!A.pin!==!!B.pin)return;
    S.folders.forEach((f,k)=>f.order=k+1);[A.order,B.order]=[B.order,A.order];sortF();draw(sh);render();
@@ -308,7 +308,7 @@ function homeMenu(){const l=lastBak();
 function backupSheet(){if(S.demo){toast('예시를 닫은 뒤에 백업해 주세요');return}
  const its=S.items.filter(i=>i.full instanceof Blob);if(!its.length&&!S.folders.length){toast('아직 백업할 캡처가 없어요');return}
  const size=its.reduce((n,i)=>n+i.full.size+(i.thumb instanceof Blob?i.thumb.size:0),0);
- if(size>BAK_MAX){toast(`캡처가 너무 많아요 (${mb(size)}). 백업은 ${mb(BAK_MAX)}까지 돼요`);return}
+ if(size>BAK_MAX){toast(`캡처가 너무 많아요 (${mb(size)}). 백업은 ${mb(BAK_MAX)}까지 돼요. 안 쓰는 캡처를 지운 뒤 다시 해 주세요`);return}
  sheet(`<h3>백업 파일 만들기</h3><p>캡처 ${its.length}장 · 폴더 ${S.folders.length}개 · 메모를 파일 한 개(약 ${mb(size)})로 저장해요.</p><div class="tip">휴대폰을 바꾸거나 앱을 지운 뒤에 '백업 파일로 되살리기'로 그대로 되살릴 수 있어요. 드라이브 같은 다른 곳에 옮겨 두면 더 안전해요.</div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">저장하기</button></div>`,
   (sh,o)=>sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;o.close();if(b.dataset.ok)makeBackup(its)}))}
 async function makeBackup(its){if(busy)return;busy=true;
@@ -331,7 +331,7 @@ bakIn.onchange=()=>{const f=bakIn.files[0];bakIn.value='';if(f)readBackup(f)};
 const ID=/^[a-z0-9]{1,30}$/,IMG=/^image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp)$/;
 async function readBackup(file){
  if(file.size>BAK_MAX){toast(`백업 파일이 너무 커요 (${mb(file.size)}). ${mb(BAK_MAX)}까지 불러올 수 있어요`);return}
- const bad=()=>toast('쏙 백업 파일이 아니거나 망가진 파일이에요');
+ const bad=()=>toast('쏙 백업 파일(.ssok)이 아니거나 망가진 파일이에요. 다른 백업 파일을 골라 주세요');
  let h;try{const top=new Uint8Array(await file.slice(0,12).arrayBuffer());if(new TextDecoder().decode(top.slice(0,8))!==MAGIC)return bad();
   const hl=new DataView(top.buffer).getUint32(8,true);if(hl<2||hl>50*1048576||12+hl>file.size)return bad();
   h=JSON.parse(new TextDecoder().decode(await file.slice(12,12+hl).arrayBuffer()));h.base=12+hl}catch(e){return bad()}
