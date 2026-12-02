@@ -42,7 +42,7 @@ with sync_playwright() as p:
     pg.click('[data-a=hmenu]'); pg.wait_for_timeout(200); lay(pg, '메뉴 320px')
     pg.click('[data-m=order]'); pg.wait_for_timeout(200); lay(pg, '순서 창 320px')
     ok('고정 폴더와 일반 폴더 사이는 못 옮김', pg.is_disabled('[data-d="0"]') and pg.is_disabled('[data-u="1"]'))
-    pg.click('[data-u="2"]'); pg.wait_for_timeout(300); pg.click('[data-x]')
+    pg.click('[data-u="2"]'); pg.wait_for_timeout(300); pg.click('text=완료')
     ok('순서 바꾸기', names() == ['쇼핑', '여행', '요리법'], names())
     pg.goto(URL); pg.wait_for_timeout(500)
     ok('다시 열어도 순서·고정 유지', names() == ['쇼핑', '여행', '요리법'], names())
