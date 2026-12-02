@@ -72,7 +72,7 @@ with sync_playwright() as p:
                 ok('같은 캡처 중복 건너뜀', '이미 가져온' in pg.inner_text('body'))
                 pg.click('#ver'); pg.wait_for_timeout(300)
                 t = pg.inner_text('body')
-                ok('버전 정보 창', all(k in t for k in ['쏙', '1.0', '새 버전', '개인정보']) , t[-200:])
+                ok('버전 정보 창', all(k in t for k in ['쏙', 'v1.', '새 버전', '개인정보', '업데이트 내용']) , t[-200:])
                 ok(f'정보 창 레이아웃 {tag}', not (b := pg.evaluate(LAYOUT)), b)
             ok(f'스크립트 오류 없음 {tag}', not errs, errs[:2])
             ctx.close()
