@@ -66,10 +66,12 @@ public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String REPO = "mini-2026/ssok";
     static final long MAX_APK = 50L << 20, MAX_SHARED = 30L << 20;
-    static final int REQ_PICK = 71, REQ_PERM = 72, REQ_DEL = 73;
+    static final int REQ_PICK = 71, REQ_PERM = 72, REQ_DEL = 73, REQ_BAK = 74;
+    static final long MAX_BAK = 2000L << 20, MAX_PDF = 80L << 20;
 
     WebView web;
     ValueCallback<Uri[]> pickCb;
+    boolean pickImages = true;
     final ArrayList<Uri> sources = new ArrayList<>();
     final ExecutorService io = Executors.newSingleThreadExecutor();
     final ExecutorService ocrQ = Executors.newSingleThreadExecutor();
@@ -180,10 +182,13 @@ public class MainActivity extends Activity {
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (pickCb != null) pickCb.onReceiveValue(null);
             pickCb = cb;
+            String[] at = params.getAcceptTypes();
+            pickImages = at == null || at.length == 0 || at[0] == null || at[0].isEmpty() || at[0].startsWith("image/");
             Intent i = new Intent(Intent.ACTION_GET_CONTENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType("image/*");
-            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            // 사진은 여러 장, 백업 파일은 한 개만 골라요
+            i.setType(pickImages ? "image/*" : "*/*");
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, pickImages);
             try {
                 startActivityForResult(i, REQ_PICK);
             } catch (Exception e) {
@@ -205,12 +210,26 @@ public class MainActivity extends Activity {
                 else if (data.getData() != null) l.add(data.getData());
                 if (!l.isEmpty()) {
                     out = l.toArray(new Uri[0]);
-                    synchronized (sources) { sources.clear(); sources.addAll(l); }
+                    // '원본 지우기'는 가져온 사진에만 (백업 파일은 넣지 않아요)
+                    if (pickImages) synchronized (sources) { sources.clear(); sources.addAll(l); }
                 }
             }
             if (pickCb != null) { pickCb.onReceiveValue(out); pickCb = null; }
         } else if (req == REQ_PERM) {
             if (canInstall()) startInstall(); else js("window.AppInfo&&AppInfo.updState('permno')");
+        } else if (req == REQ_BAK) {
+            final Uri dest = res == RESULT_OK && data != null ? data.getData() : null;
+            if (dest == null) { js("window.onBakSaved&&window.onBakSaved(0)"); return; }
+            io.execute(() -> {
+                boolean ok = false;
+                try (InputStream in = new FileInputStream(bakFile()); OutputStream o = getContentResolver().openOutputStream(dest, "w")) {
+                    byte[] buf = new byte[1 << 16]; int n;
+                    while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                    ok = true;
+                } catch (Exception ignored) { }
+                bakFile().delete();
+                js("window.onBakSaved&&window.onBakSaved(" + (ok ? 1 : -1) + ")");
+            });
         } else if (req == REQ_DEL) {
             int n = res == RESULT_OK ? lastDelCount : 0;
             if (n > 0) synchronized (sources) { sources.clear(); }
@@ -345,6 +364,67 @@ public class MainActivity extends Activity {
     }
 
     // ---------- 공유 ----------
+    // ---------- 백업 파일 저장·PDF 공유: 화면에서 조각(base64)으로 받아 캐시에 써요 ----------
+    File bakFile() { return new File(new File(getCacheDir(), "bak"), "tmp.bin"); }
+    OutputStream bakOut = null;
+    long bakSize = 0;
+    synchronized boolean bakStart() {
+        try {
+            if (bakOut != null) bakOut.close();
+            File f = bakFile(); f.getParentFile().mkdirs(); f.delete();
+            bakOut = new FileOutputStream(f); bakSize = 0; return true;
+        } catch (Exception e) { bakOut = null; return false; }
+    }
+    synchronized boolean bakWrite(String b64) {
+        if (bakOut == null || b64 == null || b64.length() > (4 << 20)) return false;
+        try {
+            byte[] b = Base64.decode(b64, Base64.DEFAULT);
+            bakSize += b.length;
+            if (bakSize > MAX_BAK) { bakAbort(); return false; }
+            bakOut.write(b); return true;
+        } catch (Exception e) { bakAbort(); return false; }
+    }
+    synchronized boolean bakClose() {
+        if (bakOut == null) return false;
+        try { bakOut.close(); bakOut = null; return true; } catch (Exception e) { bakAbort(); return false; }
+    }
+    synchronized void bakAbort() {
+        try { if (bakOut != null) bakOut.close(); } catch (Exception ignored) { }
+        bakOut = null; bakFile().delete();
+    }
+    void bakSave(String name) {
+        if (!bakClose()) { js("window.onBakSaved&&window.onBakSaved(-1)"); return; }
+        String n = name != null && name.matches("[A-Za-z0-9가-힣_. -]{1,60}\\.ssok") ? name : "ssok-backup.ssok";
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/octet-stream");
+        i.putExtra(Intent.EXTRA_TITLE, n);
+        try { startActivityForResult(i, REQ_BAK); } catch (Exception e) { bakFile().delete(); js("window.onBakSaved&&window.onBakSaved(-1)"); }
+    }
+    void pdfShare() {
+        io.execute(() -> {
+            try {
+                if (!bakClose() || bakFile().length() > MAX_PDF) throw new IOException();
+                File dir = new File(getCacheDir(), "out");
+                dir.mkdirs();
+                wipe(dir);
+                File f = new File(dir, "ssok.pdf");
+                if (!bakFile().renameTo(f)) throw new IOException();
+                Uri u = Uri.parse("content://" + getPackageName() + ".upd/out/ssok.pdf");
+                Intent s = new Intent(Intent.ACTION_SEND);
+                s.setType("application/pdf");
+                s.putExtra(Intent.EXTRA_STREAM, u);
+                s.setClipData(ClipData.newRawUri("", u));
+                s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                final Intent chooser = Intent.createChooser(s, "PDF 공유").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> { try { startActivity(chooser); } catch (Exception ignored) { } });
+            } catch (Exception e) {
+                bakAbort();
+                js("window.onShareFail&&window.onShareFail()");
+            }
+        });
+    }
+
     void shareImages(String json) {
         io.execute(() -> {
             try {
@@ -534,6 +614,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void ocr(String id, String dataUrl) { if (id != null && dataUrl != null && dataUrl.length() < (40 << 20)) runOcr(id, dataUrl); }
         @JavascriptInterface public boolean canDelete() { return Build.VERSION.SDK_INT >= 30; }
         @JavascriptInterface public void deleteOriginals() { runOnUiThread(MainActivity.this::askDelete); }
+        @JavascriptInterface public boolean bakStart() { return MainActivity.this.bakStart(); }
+        @JavascriptInterface public boolean bakWrite(String b64) { return MainActivity.this.bakWrite(b64); }
+        @JavascriptInterface public void bakSave(String name) { runOnUiThread(() -> MainActivity.this.bakSave(name)); }
+        @JavascriptInterface public void pdfShare() { MainActivity.this.pdfShare(); }
+        @JavascriptInterface public void bakAbort() { MainActivity.this.bakAbort(); }
         @JavascriptInterface public void shareImages(String json) { if (json != null && json.length() < (80 << 20)) MainActivity.this.shareImages(json); }
     }
 }
