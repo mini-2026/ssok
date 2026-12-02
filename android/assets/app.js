@@ -183,14 +183,16 @@ function openViewer(id){const it=S.items.find(x=>x.id===id);if(!it)return;
  v.innerHTML=`<div class="top"><button type="button" class="ib" data-v="close" aria-label="닫기" style="color:#fff">${ic('x')}</button><span>${esc(fname(it.folderId))} · ${fmt.format(it.added)}</span><span style="width:48px"></span></div><div class="img"><img src="${src(it,'full')}" alt="캡처"></div>
  <div class="memo"><textarea rows="1" maxlength="200" placeholder="메모 남기기 (예: 다음 주에 만들기)" aria-label="메모">${esc(it.memo)}</textarea></div>
  <div class="bot"><button type="button" data-v="move">${ic('move')}폴더 옮기기</button><button type="button" data-v="share">${ic('share')}공유</button><button type="button" data-v="del">${ic('trash')}지우기</button></div>`;
- document.body.appendChild(v);viewer={v,it};
+ document.body.appendChild(v);viewer={v,it,m0:it.memo};const ta=v.querySelector('textarea');ta.oninput=()=>{clearTimeout(memoT);memoT=setTimeout(saveMemoNow,800)};
  v.addEventListener('click',e=>{const a=e.target.closest('[data-v]')?.dataset.v;if(!a)return;
   if(a==='close')closeViewer();
   else if(a==='move')folderPicker('어느 폴더로 옮길까요?',fid=>{closeViewer();moveItems([it.id],fid)});
   else if(a==='share')shareItems([it.id]);
   else if(a==='del'){closeViewer();delItems([it.id])}})}
-async function closeViewer(){if(!viewer)return;const{v,it}=viewer;viewer=null;const m=v.querySelector('textarea').value.trim();v.remove();
- if(m!==it.memo){it.memo=m;await saveItem(it);render();toast(m?'메모를 저장했어요':'메모를 지웠어요')}}
+async function closeViewer(){if(!viewer)return;const{v,it,m0}=viewer;viewer=null;clearTimeout(memoT);const m=v.querySelector('textarea').value.trim();v.remove();
+ if(m!==it.memo){it.memo=m;await saveItem(it)}if(m!==m0){render();toast(m?'메모를 저장했어요':'메모를 지웠어요')}}
+// 메모는 쓰는 중에도 저장해요 (앱을 갑자기 닫아도 남게)
+let memoT;function saveMemoNow(){clearTimeout(memoT);if(!viewer)return;const{v,it}=viewer;const m=v.querySelector('textarea').value.trim();if(m!==it.memo){it.memo=m;saveItem(it)}}
 
 /* ---------- 예시 (저장하지 않아요) ---------- */
 function demoImg(title,lines,color){const l=lines.map((t,i)=>`<rect x="40" y="${360+i*90}" width="${520-(i%3)*90}" height="34" rx="8" fill="#E7E9EE"/><text x="52" y="${384+i*90}" font-size="24" fill="#555">${t}</text>`).join('');
@@ -243,6 +245,9 @@ document.body.addEventListener('click',async e=>{const b=e.target.closest('[data
 window.onBackKey=()=>{if(window.AppInfo&&AppInfo.close())return true;if(viewer){closeViewer();return true}if(stack.length){stack[stack.length-1].close();return true}if(S.sel){S.sel=null;render();return true}if(S.view!=='home'){S.view='home';render();return true}return false};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')window.onBackKey()});
 window.addEventListener('pagehide',flushDel);
+window.addEventListener('pagehide',saveMemoNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveMemoNow()});
+// 웹페이지: 휴대폰 '뒤로'를 누르면 창을 닫고, 첫 화면에서만 나가요
+if(!APP){history.pushState({ssok:1},'');window.addEventListener('popstate',()=>{if(window.onBackKey())history.pushState({ssok:1},'');else history.back()})}
 
 (async()=>{
  if(window.AppInfo)AppInfo.init();
