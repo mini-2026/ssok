@@ -3,3 +3,5 @@ keys/*.p12
 .progress.md
 native/build/
 native/.gradle/
+__pycache__/
+*.pyc
