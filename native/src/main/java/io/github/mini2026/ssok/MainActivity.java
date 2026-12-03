@@ -257,6 +257,7 @@ public class MainActivity extends Activity {
             File dir = new File(getCacheDir(), "shared");
             dir.mkdirs();
             JSONArray arr = new JSONArray();
+            ArrayList<Uri> got = new ArrayList<>();
             int n = 0;
             for (Uri u : list) {
                 if (n >= 100) break;
@@ -264,17 +265,18 @@ public class MainActivity extends Activity {
                     String type = getContentResolver().getType(u);
                     if (type == null || !type.startsWith("image/")) continue;
                     String ext = type.substring(6).replaceAll("[^a-z0-9]", "");
-                    if (ext.isEmpty() || ext.length() > 5) ext = "png";
+                    if (!ext.matches("png|jpg|jpeg|webp|gif|heic|heif")) ext = "png";
                     String fn = System.currentTimeMillis() + "_" + n + "." + ext;
                     File f = new File(dir, fn);
                     if (copy(u, f, MAX_SHARED) <= 0) { f.delete(); continue; }
                     JSONObject o = new JSONObject();
                     o.put("f", fn); o.put("n", displayName(u, fn)); o.put("m", type);
                     arr.put(o);
+                    got.add(u);
                     n++;
                 } catch (Exception ignored) { }
             }
-            synchronized (sources) { sources.clear(); sources.addAll(list); }
+            synchronized (sources) { sources.clear(); sources.addAll(got); } // 쏙에 복사된 사진만 '원본 지우기' 대상
             final String json = arr.toString();
             runOnUiThread(() -> { pendingShare = json; deliverShared(); });
         });

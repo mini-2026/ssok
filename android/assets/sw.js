@@ -8,6 +8,8 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
 async function takeShare(req) {
+  // 다른 사이트가 보낸 것은 받지 않아요 (휴대폰 '공유하기'만)
+  if (req.headers.get('sec-fetch-site') === 'cross-site') return Response.redirect(BASE, 303);
   try {
     const form = await req.formData();
     const box = await caches.open(INBOX);

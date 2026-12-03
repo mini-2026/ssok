@@ -50,7 +50,9 @@ main{padding:4px 16px 140px;max-width:760px;margin:0 auto}
 .lbl{font-size:14px;color:var(--sub);margin:20px 0 8px;font-weight:600}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;box-shadow:0 4px 14px rgba(0,0,0,.2);min-height:56px;border-radius:28px;padding:0 22px}
 #ver{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:6;min-height:48px;padding:0 10px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
-#ver.new{color:#F5B400;font-weight:700}
+#ver.new{color:#8A5A00;font-weight:700}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #ver.new{color:#F5B400}}
+:root[data-theme="dark"] #ver.new{color:#F5B400}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 .selbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;padding:6px 0}
 .selbar button:disabled{opacity:.35}
@@ -70,7 +72,7 @@ main{padding:4px 16px 140px;max-width:760px;margin:0 auto}
 .res-h{font-size:14px;color:var(--sub);margin:12px 0 6px}
 .hide{display:none!important}
 /* 바텀시트 (앱 안 창·정보 창 공통) */
-.dim{position:fixed;inset:0;background:rgba(30,20,10,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.dim{position:fixed;inset:0;background:rgba(30,20,10,.45);z-index:35;display:flex;align-items:flex-end;justify-content:center}
 .sheet{position:relative;background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88%;overflow:auto;overscroll-behavior:contain;animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:.6}}
 .sheet h3{margin:0 0 12px;font-size:18px;display:flex;gap:8px;align-items:center;padding-right:40px}
