@@ -8,6 +8,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_rules"
+        android:fullBackupContent="false"
         android:usesCleartextTraffic="false"
         android:supportsRtl="false">
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr_korean"/>
