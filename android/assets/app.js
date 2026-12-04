@@ -52,7 +52,7 @@ function render(){
    mn.innerHTML=demoBar+`<div class="empty"><div class="big">${ic('shot')}</div><h2>캡처를 폴더별로 모아 둬요</h2><p>앨범에 섞인 캡처를 가져와서<br>요리법·쇼핑처럼 폴더로 나눠 둘 수 있어요</p><button type="button" class="go" data-a="import">${ic('shot')}캡처 가져오기</button>
    <div class="lbl">자주 쓰는 폴더 바로 만들기</div><div class="chips">${SUGGEST.map(n=>`<button type="button" class="chip" data-a="quick" data-n="${n}">+ ${n}</button>`).join('')}</div>
    <p style="margin-top:20px"><button type="button" class="link" data-a="demoOn">예시로 둘러보기</button></p><p><button type="button" class="link" data-a="restore">백업 불러오기</button></p></div>`;renderSelBar();return;}
-  mn.innerHTML=demoBar+bakBanner()+(inbox.length?`<button type="button" class="inbox" data-a="open" data-id="">${ic('inbox')}<span><b>정리 안 한 캡처 ${inbox.length}장</b><small>눌러서 폴더로 옮겨 주세요</small></span></button>`:'')+
+  const bb=bakBanner();mn.innerHTML=demoBar+(bb||oldBanner())+(inbox.length?`<button type="button" class="inbox" data-a="open" data-id="">${ic('inbox')}<span><b>정리 안 한 캡처 ${inbox.length}장</b><small>눌러서 폴더로 옮겨 주세요</small></span></button>`:'')+
   `<div class="grid">${S.folders.map(f=>{const its=inFolder(f.id),c=its.slice(0,4);return `<button type="button" class="fd" data-a="open" data-id="${esc(f.id)}"><div class="cov ${c.length<2?'one':''}">${c.length?c.map(i=>`<img src="${src(i,'thumb')}" alt="" loading="lazy">`).join(''):`<div class="ph" style="background:${esc(f.color)}">${ic('folder')}</div>`}</div><div class="nm"><b>${f.pin?`<span class="pin" aria-label="고정">${ic('pin')}</span>`:''}${esc(f.name)}</b><small>${its.length}장</small></div></button>`}).join('')}
   <button type="button" class="fd add" data-a="newFolder">${ic('plus')}새 폴더</button></div>`;
  } else if(S.view==='folder'){
@@ -198,7 +198,7 @@ function openViewer(id){const it=S.items.find(x=>x.id===id);if(!it)return;
  v.innerHTML=`<div class="top"><button type="button" class="ib" data-v="close" aria-label="닫기" style="color:#fff">${ic('x')}</button><span>${esc(fname(it.folderId))} · ${fmt.format(it.added)}</span><span style="width:48px"></span></div><div class="img"><img src="${src(it,'full')}" alt="캡처"></div>
  <div class="memo"><textarea rows="1" maxlength="200" placeholder="메모 남기기 (예: 다음 주에 만들기)" aria-label="메모">${esc(it.memo)}</textarea></div>
  <div class="bot"><button type="button" data-v="move">${ic('move')}폴더 옮기기</button><button type="button" data-v="share">${ic('share')}공유</button><button type="button" data-v="del">${ic('trash')}지우기</button></div>`;
- document.body.appendChild(v);viewer={v,it,m0:it.memo};const ta=v.querySelector('textarea');ta.oninput=()=>{clearTimeout(memoT);memoT=setTimeout(saveMemoNow,800)};
+ document.body.appendChild(v);viewer={v,it,m0:it.memo};if(!S.demo){it.seen=Date.now();saveItem(it)}const ta=v.querySelector('textarea');ta.oninput=()=>{clearTimeout(memoT);memoT=setTimeout(saveMemoNow,800)};
  v.addEventListener('click',e=>{const a=e.target.closest('[data-v]')?.dataset.v;if(!a)return;
   if(a==='close')closeViewer();
   else if(a==='move')folderPicker('어느 폴더로 옮길까요?',fid=>{closeViewer();moveItems([it.id],fid)});
@@ -306,9 +306,24 @@ const lastBak=()=>{try{return +localStorage.getItem('ssok_bak')||0}catch(e){retu
 function bakBanner(){if(S.demo||S.items.length<30)return'';const l=lastBak(),now=Date.now(),D=864e5;let z=0;try{z=+localStorage.getItem('ssok_bak_snooze')||0}catch(e){}
  if(now-z<14*D)return'';const newer=S.items.filter(i=>i.added>l).length;if(l&&(now-l<30*D||newer<10))return'';
  return `<div class="bak">${ic('save')}<span><b>${l?`백업한 지 ${Math.floor((now-l)/D)}일 지났어요`:'아직 백업한 적이 없어요'}</b><small>휴대폰을 바꾸거나 앱을 지우면 캡처가 사라져요</small></span><button type="button" class="go" data-a="bakNow">백업</button><button type="button" class="ib" data-a="bakLater" aria-label="나중에 하기">${ic('x')}</button></div>`}
+// 오래된 캡처 정리: 90일 넘게 안 본 캡처(메모 없는 것)를 모아 보고 한 번에 지우기
+const OLD_D=90;
+const oldItems=()=>{const t=Date.now()-OLD_D*864e5;return S.items.filter(i=>!i.memo&&Math.max(i.added||0,i.seen||0)<t).sort((a,b)=>a.added-b.added)};
+function oldBanner(){if(S.demo)return'';let z=0;try{z=+localStorage.getItem('ssok_old_snooze')||0}catch(e){}if(Date.now()-z<30*864e5)return'';
+ const n=oldItems().length;if(n<10)return'';
+ return `<div class="bak">${ic('trash')}<span><b>${OLD_D}일 넘게 안 본 캡처 ${n}장</b><small>모아 보고 필요 없는 건 한 번에 지워요</small></span><button type="button" class="go" data-a="oldNow">정리</button><button type="button" class="ib" data-a="oldLater" aria-label="나중에 하기">${ic('x')}</button></div>`}
+function oldSheet(){if(S.demo){toast('예시를 닫은 뒤에 정리해 주세요');return}
+ const its=oldItems();if(!its.length){sheet(`<h3>오래된 캡처가 없어요</h3><p>${OLD_D}일 넘게 안 본 캡처가 생기면 여기에 모아 보여 드려요. 메모를 남긴 캡처는 빼고 모아요.</p><div class="row"><button type="button" class="go" data-x="1">알겠어요</button></div>`,(sh,o)=>sh.addEventListener('click',e=>{if(e.target.closest('[data-x]'))o.close()}));return}
+ const sel=new Set(its.map(i=>i.id));
+ sheet(`<h3>${OLD_D}일 넘게 안 본 캡처 ${its.length}장</h3><p>남길 캡처는 눌러서 체크를 빼 주세요. 메모를 남긴 캡처는 여기에 없어요.</p><div class="shots">${its.map(i=>`<button type="button" class="sh sel" data-o="${esc(i.id)}" aria-label="${esc(fname(i.folderId))} · ${fmt.format(i.added)}"><img src="${src(i,'thumb')}" alt="" loading="lazy"><span class="ck">${ic('check')}</span></button>`).join('')}</div><div class="row" style="position:sticky;bottom:0;background:var(--card);padding-top:8px"><button type="button" class="go2" data-x="1">나중에</button><button type="button" class="go" data-ok="1" style="background:#B42318;flex:1"></button></div>`,
+ (sh,o)=>{const ok=sh.querySelector('[data-ok]');const upd=()=>{ok.textContent=sel.size?`${sel.size}장 지우기`:'고른 캡처가 없어요';ok.disabled=!sel.size};upd();
+  sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;
+   if(b.dataset.o){const id=b.dataset.o;sel.has(id)?sel.delete(id):sel.add(id);b.classList.toggle('sel',sel.has(id));upd();return}
+   if(b.dataset.x){o.close();return}
+   if(b.dataset.ok&&sel.size){const keep=its.filter(i=>!sel.has(i.id));keep.forEach(i=>{i.seen=Date.now();saveItem(i)});o.close();delItems([...sel])}})})}
 function homeMenu(){const l=lastBak();
- sheet(`<h3>메뉴</h3><div class="menu"><button type="button" class="go2" data-m="bak">${ic('save')}<span>백업 파일로 저장<small>${l?`마지막 백업 ${fmt.format(l)}`:'아직 백업한 적이 없어요'}</small></span></button><button type="button" class="go2" data-m="res">${ic('load')}<span>백업 불러오기<small>지금 있는 캡처는 그대로 두고 더해요</small></span></button>${S.folders.length>1?`<button type="button" class="go2" data-m="order">${ic('up')}폴더 순서 바꾸기</button>`:''}</div>`,(sh,o)=>sh.addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.m;if(!m)return;o.close();
-  if(m==='bak')backupSheet();else if(m==='res')bakIn.click();else if(m==='order')orderSheet()}))}
+ sheet(`<h3>메뉴</h3><div class="menu"><button type="button" class="go2" data-m="bak">${ic('save')}<span>백업 파일로 저장<small>${l?`마지막 백업 ${fmt.format(l)}`:'아직 백업한 적이 없어요'}</small></span></button><button type="button" class="go2" data-m="res">${ic('load')}<span>백업 불러오기<small>지금 있는 캡처는 그대로 두고 더해요</small></span></button><button type="button" class="go2" data-m="old">${ic('trash')}<span>오래된 캡처 정리<small>${OLD_D}일 넘게 안 본 캡처를 모아 지워요</small></span></button>${S.folders.length>1?`<button type="button" class="go2" data-m="order">${ic('up')}폴더 순서 바꾸기</button>`:''}</div>`,(sh,o)=>sh.addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.m;if(!m)return;o.close();
+  if(m==='bak')backupSheet();else if(m==='res')bakIn.click();else if(m==='order')orderSheet();else if(m==='old')oldSheet()}))}
 function backupSheet(){if(S.demo){toast('예시를 닫은 뒤에 백업해 주세요');return}
  const its=S.items.filter(i=>i.full instanceof Blob);if(!its.length&&!S.folders.length){toast('아직 백업할 캡처가 없어요');return}
  const size=its.reduce((n,i)=>n+i.full.size+(i.thumb instanceof Blob?i.thumb.size:0),0);
@@ -389,6 +404,8 @@ document.body.addEventListener('click',async e=>{const b=e.target.closest('[data
  if(a==='hmenu')return homeMenu();
  if(a==='restore')return bakIn.click();
  if(a==='bakNow')return backupSheet();
+ if(a==='oldNow')return oldSheet();
+ if(a==='oldLater'){try{localStorage.setItem('ssok_old_snooze',String(Date.now()))}catch(e){}render();toast('30일 뒤에 다시 알려 드려요');return}
  if(a==='bakLater'){try{localStorage.setItem('ssok_bak_snooze',String(Date.now()))}catch(e){}render();return}
  if(a==='delSel')return delItems([...S.sel]);
  if(a==='demoOn')return demoOn();
