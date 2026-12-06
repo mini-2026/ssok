@@ -1,6 +1,7 @@
 # 쏙 자동 테스트: python3 tests/ui_test.py [이미지폴더]  → 통과/실패 목록만 출력
 import sys, os, threading, http.server, functools, glob
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import make_fixtures  # 테스트 이미지가 없으면 만들기
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'android', 'assets')
 IMG = sys.argv[1] if len(sys.argv) > 1 else '/tmp/ssokimg'

@@ -1,6 +1,7 @@
 # 쏙 v1.1 기능 테스트 (백업·되살리기, 폴더 고정·순서, 똑같은 캡처, PDF): python3 tests/feature_test.py
 import re, os, sys, threading, http.server, functools, glob, subprocess, shutil
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import make_fixtures  # 테스트 이미지가 없으면 만들기
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'android', 'assets')
 IMG, DUP, OUT = '/tmp/ssokimg', '/tmp/ssokdup', '/tmp/ssokout'
