@@ -65,7 +65,7 @@ import java.util.concurrent.TimeUnit;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String REPO = "mini-2026/ssok";
-    static final long MAX_APK = 50L << 20, MAX_SHARED = 30L << 20;
+    static final long MAX_SHARED = 30L << 20;
     static final int REQ_PICK = 71, REQ_PERM = 72, REQ_DEL = 73, REQ_BAK = 74;
     static final long MAX_BAK = 2000L << 20, MAX_PDF = 80L << 20;
 
@@ -78,7 +78,6 @@ public class MainActivity extends Activity {
     TextRecognizer recognizer;
     boolean pageReady = false;
     String pendingShare = null;
-    volatile boolean downloading = false;
     int lastDelCount = 0;
 
     @Override protected void onCreate(Bundle b) {
@@ -215,8 +214,6 @@ public class MainActivity extends Activity {
                 }
             }
             if (pickCb != null) { pickCb.onReceiveValue(out); pickCb = null; }
-        } else if (req == REQ_PERM) {
-            if (canInstall()) startInstall(); else js("window.AppInfo&&AppInfo.updState('permno')");
         } else if (req == REQ_BAK) {
             final Uri dest = res == RESULT_OK && data != null ? data.getData() : null;
             if (dest == null) { js("window.onBakSaved&&window.onBakSaved(0)"); return; }
@@ -462,146 +459,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    // ---------- 앱 안 업데이트 ----------
-    File updFile() { return new File(new File(getCacheDir(), "upd"), "update.apk"); }
-    void state(String st, int n) { js("window.AppInfo&&AppInfo.updState('" + st + "'," + n + ")"); }
-    void fail(String why) { js("window.AppInfo&&AppInfo.updState('fail','" + why + "')"); }
-    boolean canInstall() { return Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls(); }
-
-    void startUpdate() {
-        if (downloading) return;
-        downloading = true;
-        io.execute(() -> {
-            String why;
-            try {
-                state("dl", -1);
-                JSONArray as = new JSONObject(getText("https://api.github.com/repos/" + REPO + "/releases/latest")).getJSONArray("assets");
-                String url = null;
-                for (int i = 0; i < as.length(); i++) {
-                    JSONObject a = as.getJSONObject(i);
-                    if (a.optString("name").endsWith(".apk")) { url = a.optString("browser_download_url"); break; }
-                }
-                if (url == null || !url.startsWith("https://github.com/" + REPO + "/releases/download/")) why = "none";
-                else {
-                    File f = updFile();
-                    f.getParentFile().mkdirs();
-                    why = download(url, f);
-                    if (why == null) why = verify(f);
-                }
-            } catch (Exception e) {
-                why = "net";
-            }
-            downloading = false;
-            if (why != null) { updFile().delete(); fail(why); }
-            else runOnUiThread(() -> {
-                if (canInstall()) startInstall();
-                else {
-                    state("perm", 0);
-                    try { startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), REQ_PERM); }
-                    catch (Exception e) { fail("open"); }
-                }
-            });
-        });
-    }
-
-    static boolean allowedHost(URL u) {
-        String h = u.getHost();
-        return "https".equals(u.getProtocol()) && ("github.com".equals(h) || "objects.githubusercontent.com".equals(h) || "release-assets.githubusercontent.com".equals(h));
-    }
-
-    String getText(String url) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000); c.setReadTimeout(20000);
-        c.setRequestProperty("Accept", "application/vnd.github+json");
-        c.setRequestProperty("User-Agent", "Ssok-Android");
-        try {
-            if (c.getResponseCode() != 200) throw new IOException("http");
-            try (InputStream in = c.getInputStream(); ByteArrayOutputStream o = new ByteArrayOutputStream()) {
-                byte[] b = new byte[8192]; int r; long got = 0;
-                while ((r = in.read(b)) > 0) { got += r; if (got > (1 << 20)) throw new IOException("big"); o.write(b, 0, r); }
-                return o.toString("UTF-8");
-            }
-        } finally { c.disconnect(); }
-    }
-
-    /** 리디렉트는 직접 따라가며 GitHub 주소(https)만 허용, 50MB까지 */
-    String download(String url, File f) throws IOException {
-        for (int hop = 0; hop < 6; hop++) {
-            URL u = new URL(url);
-            if (!allowedHost(u)) return "net";
-            HttpURLConnection c = (HttpURLConnection) u.openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(15000); c.setReadTimeout(30000);
-            c.setRequestProperty("User-Agent", "Ssok-Android");
-            try {
-                int code = c.getResponseCode();
-                if (code >= 300 && code < 400) {
-                    String loc = c.getHeaderField("Location");
-                    if (loc == null) return "net";
-                    url = new URL(u, loc).toString();
-                    continue;
-                }
-                if (code != 200) return "net";
-                long len = c.getContentLengthLong();
-                if (len > MAX_APK) return "size";
-                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
-                    byte[] buf = new byte[65536];
-                    long got = 0; int r, last = -1;
-                    while ((r = in.read(buf)) > 0) {
-                        got += r;
-                        if (got > MAX_APK) return "size";
-                        out.write(buf, 0, r);
-                        if (len > 0) { int p = (int) (got * 100 / len); if (p != last) { last = p; state("dl", p); } }
-                    }
-                }
-                return null;
-            } finally { c.disconnect(); }
-        }
-        return "net";
-    }
-
-    /** 같은 앱(패키지 이름), 더 높은 버전, 같은 서명일 때만 설치해요 */
-    String verify(File f) {
-        PackageManager pm = getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
-        PackageInfo n = pm.getPackageArchiveInfo(f.getPath(), flags);
-        if (n == null) return "bad";
-        if (!getPackageName().equals(n.packageName)) return "pkg";
-        try {
-            PackageInfo me = pm.getPackageInfo(getPackageName(), flags);
-            if (code(n) <= code(me)) return "old";
-            Set<String> a = sigs(me), b = sigs(n);
-            if (a.isEmpty() || !a.equals(b)) return "sign";
-        } catch (Exception e) {
-            return "bad";
-        }
-        return null;
-    }
-
-    @SuppressWarnings("deprecation")
-    static long code(PackageInfo p) { return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode; }
-
-    @SuppressWarnings("deprecation")
-    static Set<String> sigs(PackageInfo p) throws Exception {
-        Signature[] s = null;
-        if (Build.VERSION.SDK_INT >= 28) {
-            SigningInfo si = p.signingInfo;
-            if (si != null) s = si.hasMultipleSigners() ? si.getApkContentsSigners() : si.getSigningCertificateHistory();
-        } else s = p.signatures;
-        Set<String> out = new HashSet<>();
-        if (s == null) return out;
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
-        for (Signature x : s) out.add(Base64.encodeToString(md.digest(x.toByteArray()), Base64.NO_WRAP));
-        return out;
-    }
-
-    void startInstall() {
-        if (!updFile().isFile()) { fail("bad"); return; }
-        Intent i = new Intent(Intent.ACTION_VIEW);
-        i.setDataAndType(Uri.parse("content://" + getPackageName() + ".upd/update.apk"), "application/vnd.android.package-archive");
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { startActivity(i); state("ok", 0); } catch (Exception e) { fail("open"); }
-    }
+    // 앱 안에서 바로 설치하는 기능은 뺐어요(12/08, Play 프로텍트 차단 때문). 새 버전은 브라우저로 받아요.
 
     // ---------- 웹 화면에서 부르는 기능 ----------
     class Bridge {
@@ -610,7 +468,6 @@ public class MainActivity extends Activity {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
         }
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
-        @JavascriptInterface public void installUpdate() { startUpdate(); }
         @JavascriptInterface public void updateInBrowser() { runOnUiThread(() -> openExternal("https://github.com/" + REPO + "/releases/latest/download/ssok.apk")); }
         @JavascriptInterface public void clearShared() { io.execute(() -> wipe(new File(getCacheDir(), "shared"))); }
         @JavascriptInterface public void ocr(String id, String dataUrl) { if (id != null && dataUrl != null && dataUrl.length() < (40 << 20)) runOcr(id, dataUrl); }
