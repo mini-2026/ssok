@@ -16,7 +16,7 @@ chk "exported 화면" sh -c "grep -o '<[a-z]* [^>]*exported=\"true\"[^>]*' $M | 
 chk "권한" sh -c "grep -o 'android.permission.[A-Z_]*' $M | sort -u | grep -vE 'INTERNET|POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|RECEIVE_BOOT_COMPLETED|VIBRATE|WAKE_LOCK|REQUEST_INSTALL_PACKAGES'"
 chk "provider 잠금" sh -c "grep -o '<provider [^>]*' $M | grep -v 'exported=\"false\"'"
 J=native/src/main/java/io/github/mini2026/ssok/MainActivity.java
-chk "앱 안 업데이트 주소 제한" sh -c "grep -q 'release-assets.githubusercontent.com' $J && grep -q 'setInstanceFollowRedirects(false)' $J && grep -q 'a.isEmpty() || !a.equals(b)' $J || echo '업데이트 주소·리디렉트·서명 확인 필요'"
+chk "앱 안 바로 설치 없음" sh -c "grep -l 'REQUEST_INSTALL_PACKAGES\|package-archive\|PackageInstaller\|installUpdate' $M $J 2>/dev/null"
 chk "웹 화면 파일 접근 차단" sh -c "grep -q 'setAllowFileAccess(false)' $J && grep -q 'setAllowContentAccess(false)' $J || echo 'WebView 파일 접근 설정 확인 필요'"
 chk "서명 키 확인" sh -c "grep -q 'sha256sum -c' .github/workflows/build.yml || echo 'build.yml 키 비교 없음'"
 chk "버전 표시" python3 tools/syncver.py --check
