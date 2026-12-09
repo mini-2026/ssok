@@ -67,7 +67,7 @@ function render(){
   }
   const q=S.q.trim().toLowerCase();
   const res=q?S.items.filter(i=>(i.memo||'').toLowerCase().includes(q)||fname(i.folderId).toLowerCase().includes(q)||(i.text||'').toLowerCase().includes(q)).sort((a,b)=>b.added-a.added):[];
-  mn.innerHTML=demoBar+(q?(res.length?`<div class="res-h">${res.length}장 찾았어요</div><div class="shots">${res.map(shot).join('')}</div>`:`<div class="empty"><h2>찾는 캡처가 없어요</h2><p>다른 단어로 찾아 보세요</p></div>`)
+  mn.innerHTML=demoBar+(q?(res.length?`<div class="res-h">${res.length}장 찾았어요</div><div class="shots">${res.map(shot).join('')}</div>`:`<div class="empty"><h2>찾는 캡처가 없어요</h2><p>다른 단어로 찾아 주세요</p></div>`)
    :`<div class="tip">${canOcr?'캡처 속 글자(예: 김치찌개), 메모, 폴더 이름으로 찾을 수 있어요.':'메모와 폴더 이름으로 찾을 수 있어요. 캡처 속 글자로 찾기는 안드로이드 앱에서 돼요.'}</div>`);
  }
  renderSelBar();
@@ -180,7 +180,7 @@ async function shareItems(ids){const its=S.items.filter(i=>ids.includes(i.id)&&i
  if(APP&&Bridge.shareImages){try{Bridge.shareImages(JSON.stringify(await Promise.all(its.map(i=>blobToData(i.full)))))}catch(e){toast('공유하지 못했어요')}return}
  try{const files=its.map((i,n)=>new File([i.full],`ssok-${n+1}.${(i.full.type.split('/')[1]||'png').replace(/[^a-z0-9]/g,'')}`,{type:i.full.type}));
   if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});return}}catch(e){if(e.name==='AbortError')return}
- toast('이 브라우저는 공유를 지원하지 않아요')}
+ toast('이 브라우저에서는 공유가 안 돼요. 안드로이드 앱이나 다른 브라우저로 해 주세요')}
 function folderMenu(){const f=S.folders.find(x=>x.id===S.folder);if(!f)return;
  const n0=inFolder(f.id).length;
  sheet(`<h3>${esc(f.name)}</h3><div class="menu"><button type="button" class="go2" data-m="pin">${ic('pin')}${f.pin?'고정 풀기':'맨 앞에 고정하기'}</button>${n0?`<button type="button" class="go2" data-m="pdf">${ic('pdf')}이 폴더를 PDF로 공유 (${n0}장)</button>`:''}${S.folders.length>1?`<button type="button" class="go2" data-m="order">${ic('up')}폴더 순서 바꾸기</button>`:''}<button type="button" class="go2" data-m="rename">폴더 이름 바꾸기</button><button type="button" class="go2" data-m="del" style="color:#B42318">폴더 지우기</button></div>`,(sh,o)=>sh.addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.m;if(!m)return;o.close();
