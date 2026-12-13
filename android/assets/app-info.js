@@ -146,7 +146,7 @@
     if (S === 'perm') { B('설치 허용 켜러 가기', true, updGet); return; }
     if (S === 'permno' || S === 'fail') { B('다시 해 보기', true, updGet); B('브라우저로 받기', false, updBrowser); return; }
     if (hasNew()) {
-      B(isApp() ? '업데이트 받기 (v' + latest + ')' : '새로고침해서 업데이트', true, update);
+      B('업데이트', true, update);
       if (isApp() && !inApp()) updEl.append(mk('p', null, '받은 파일을 열어 설치하면 돼요. 모아 둔 캡처는 그대로 남아요.'));
       else if (inApp()) updEl.append(mk('p', null, '앱 안에서 받아 바로 설치 화면을 열어요. 모아 둔 캡처는 그대로 남아요.'));
     }
