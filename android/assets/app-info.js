@@ -74,39 +74,19 @@
         if (j && typeof j.tag_name === 'string' && /^v?\d+(\.\d+)*$/.test(j.tag_name)) { latest = j.tag_name.replace(/^v/, ''); failed = false; }
         else failed = true;
         paint();
-        if (!manual && hasNew()) promptOnce();
         if (manual && statusEl) render();
       })
       .catch(function () { checking = false; failed = true; paint(); });
   }
 
-  // 앱을 열 때마다 새 버전이 있으면 알려 주기 (N빵·챙김이와 같은 창). '나중에'를 누르면 6시간 동안은 다시 묻지 않음 (앱을 새로 열면 다시 알려줌)
-  var asked = false, dlg = null;
-  function promptOnce() {
-    if (asked || dlg || layer) return;
-    var k = 'appinfo.later';
-    try { var t = +localStorage.getItem(k) || 0; if (Date.now() - t < 6 * 3600e3) return; } catch (e) {} // '나중에'를 누르면 6시간 동안은 다시 묻지 않아요
-    asked = true;
-    dlg = mk('div', 'dim upd-dim');
-    var box = mk('div', 'upd-box'); box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-labelledby', 'upd-t');
-    var t1 = mk('h3', null, '새 버전(v' + latest + ')이 나왔어요'); t1.id = 'upd-t';
-        var p2 = mk('p', null, inApp() ? '\'업데이트\'를 누르면 앱 안에서 새 버전을 받고 설치 화면을 열어요. 모아 둔 캡처는 그대로 남아요.' : isApp() ? '\'업데이트\'를 누르면 파일을 내려받아요. 다 받으면 알림에서 파일을 눌러 설치해 주세요. 모아 둔 캡처는 그대로 남아요.' : '\'업데이트\'를 누르면 바로 새 버전으로 바뀌어요.');
-    var row = mk('div', 'upd-row');
-    var later = mk('button', 'upd-later', '나중에'); later.type = 'button';
-    later.onclick = function () { try { localStorage.setItem(k, String(Date.now())); } catch (e) {} closeDlg(); };
-    var go = mk('button', 'upd-go', '업데이트'); go.type = 'button';
-    go.onclick = function () { closeDlg(); if (inApp()) { if (!layer) open(); updGet(); } else update(); };
-    row.append(later, go); box.append(t1, p2, row); dlg.append(box); document.body.append(dlg);
-  }
-  function closeDlg() { if (dlg) { dlg.remove(); dlg = null; } }
-  var resumed = false;
+  // 새 버전 알림 팝업은 뺐어요(12/13). 새 버전이 있으면 왼쪽 아래 버전 표시만 진한 노란색으로 바뀌어요.
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     if (Date.now() - lastChk < 30 * 60e3) return; // 다시 볼 때는 30분에 한 번만 (GitHub 확인 횟수 제한 1시간 60번)
-    resumed = true; asked = false; check(false); // 오래 켜 둔 앱도 다시 볼 때 확인
+    check(false); // 오래 켜 둔 앱도 다시 볼 때 확인
   });
 
-  function close() { if (dlg) { closeDlg(); return true; } if (layer) { layer.remove(); layer = null; statusEl = null; updEl = null; return true; } return false; }
+  function close() { if (layer) { layer.remove(); layer = null; statusEl = null; updEl = null; return true; } return false; }
 
   var sheetBox = null;
   function render() {
@@ -180,7 +160,7 @@
 
   window.AppInfo = {
     close: close,
-    isOpen: function () { return !!layer || !!dlg; },
+    isOpen: function () { return !!layer; },
     updState: function (st, v) {
       UPD.st = String(st || ''); UPD.n = UPD.st === 'dl' ? Math.max(-1, Math.min(100, Math.round(+v))) : -1; UPD.why = UPD.st === 'fail' ? String(v || '') : '';
       if (isNaN(UPD.n)) UPD.n = -1;
@@ -188,7 +168,7 @@
       updPaint();
     },
     // 앱을 켤 때 뜨는 '새 버전이 나왔어요' 알림에서 '업데이트'를 누름
-    updStart: function () { closeDlg(); if (!layer) open(); updGet(); },
+    updStart: function () { if (!layer) open(); updGet(); },
     native: function (v) { if (/^v?\d+(\.\d+)*$/.test(String(v))) { latest = String(v).replace(/^v/, ''); paint(); } },
     init: function () {
       el = document.querySelector(I.mount);
