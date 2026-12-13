@@ -76,7 +76,7 @@
         paint();
         if (manual && statusEl) render();
       })
-      .catch(function () { checking = false; failed = true; paint(); });
+      .catch(function () { checking = false; failed = true; paint(); if (manual && statusEl) render(); });
   }
 
   // 새 버전 알림 팝업은 뺐어요(12/13). 새 버전이 있으면 왼쪽 아래 버전 표시만 진한 노란색으로 바뀌어요.
@@ -150,7 +150,17 @@
       if (isApp() && !inApp()) updEl.append(mk('p', null, '받은 파일을 열어 설치하면 돼요. 모아 둔 캡처는 그대로 남아요.'));
       else if (inApp()) updEl.append(mk('p', null, '앱 안에서 받아 바로 설치 화면을 열어요. 모아 둔 캡처는 그대로 남아요.'));
     }
-    B('새 버전 확인', false, function () { check(true); }, checking);
+    // '새 버전 확인'은 동그란 아이콘 버튼(모든 앱 같게, 12/13 시안 3번)
+    var cb = B('', false, function () { check(true); updPaint(); }, checking);
+    cb.className = 'btn ai-chk' + (checking ? ' spin' : '');
+    cb.setAttribute('aria-label', '새 버전 확인'); cb.title = '새 버전 확인';
+    cb.append(refreshIcon());
+  }
+  function refreshIcon() {
+    var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+    ['M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4', 'M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4'].forEach(function (d) { var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); });
+    return s;
   }
 
   function open() {
