@@ -63,9 +63,10 @@
     else { location.reload(); }
   }
 
+  var lastChk = 0;
   function check(manual) {
     if (!I.online) { if (manual && statusEl) statusEl.textContent = statusText(); return; }
-    checking = true; if (manual && statusEl) statusEl.textContent = statusText();
+    checking = true; lastChk = Date.now(); if (manual && statusEl) statusEl.textContent = statusText();
     fetch('https://api.github.com/repos/' + I.repo + '/releases/latest', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
@@ -101,6 +102,7 @@
   var resumed = false;
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
+    if (Date.now() - lastChk < 30 * 60e3) return; // 다시 볼 때는 30분에 한 번만 (GitHub 확인 횟수 제한 1시간 60번)
     resumed = true; asked = false; check(false); // 오래 켜 둔 앱도 다시 볼 때 확인
   });
 
