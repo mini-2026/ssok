@@ -92,38 +92,43 @@
   function render() {
     if (!sheetBox) return;
     sheetBox.replaceChildren();
-    var h3 = mk('h3'); h3.append(I.name + ' '); h3.append(mk('span', 'pill' + (hasNew() ? ' new' : ''), 'v' + I.version));
+    var h3 = mk('h3', 'ai-h'); h3.append(I.name + ' '); h3.append(mk('span', 'pill ai-v' + (hasNew() ? ' new up' : ''), 'v' + I.version));
     var xb = mk('button', 'shx', '×'); xb.type = 'button'; xb.setAttribute('aria-label', '정보 창 닫기'); xb.onclick = function () { close(); };
     statusEl = mk('p', 'ai-st', statusText()); statusEl.setAttribute('aria-live', 'polite');
-    updEl = mk('div', 'ai-upd');
-    sheetBox.append(xb, h3, statusEl, updEl);
+    updEl = mk('div', 'ai-upd ai-row');
+    // 정보 창 — 모든 앱 같은 카드 묶음(12/13): 상태 → 백업(앱 전용 칸 포함) → 업데이트 내용 → 개인정보
+    var c1 = mk('div', 'ai-card'); c1.append(statusEl, updEl);
+    sheetBox.append(xb, h3, c1);
     updPaint();
     if (I.backup) {
-      sheetBox.append(mk('div', 'sec', '내 기록 백업'));
-      if (I.backup.block) { I.backup.block(function () { close(); }).forEach(function (n) { if (n) sheetBox.append(n); }); }
+      var c2 = mk('div', 'ai-card'); sheetBox.append(c2);
+      c2.append(mk('div', 'sec ai-t', '내 기록 백업'));
+      if (I.backup.block) { I.backup.block(function () { close(); }).forEach(function (n) { if (n) c2.append(n); }); }
       else {
       var bk = mk('div', 'two');
       var b1 = mk('button', 'btn', '백업 파일로 저장'); b1.type = 'button'; b1.style.margin = '0'; b1.onclick = function () { close(); I.backup.save(); };
       var b2 = mk('button', 'btn', '백업 불러오기'); b2.type = 'button'; b2.style.margin = '0'; b2.onclick = function () { close(); I.backup.open(); };
-      bk.append(b1, b2); sheetBox.append(bk);
+      bk.append(b1, b2); c2.append(bk);
       }
     }
-    sheetBox.append(mk('div', 'sec', '업데이트 내용'));
+    var c3 = mk('div', 'ai-card'); sheetBox.append(c3);
+    c3.append(mk('div', 'sec ai-t', '업데이트 내용'));
     var olds = null;
     I.notes.forEach(function (n, i) {
-      var d = mk('div', 'note'); d.append(mk('b', null, 'v' + n[0] + ' · ' + n[1]));
+      var d = mk('div', 'note'); var hb = mk('b', null, 'v' + n[0]); hb.append(mk('span', 'ai-d', n[1])); d.append(hb);
       // 업데이트 내용은 점 목록으로 (예전 긴 문단은 문장마다 나눔)
       var items = Array.isArray(n[2]) ? n[2] : String(n[2]).replace(/([요다]\.|[요다]\)\.?)\s+/g, '$1\n').split('\n');
       var ul = mk('ul'); items.forEach(function (t) { if (String(t).trim()) ul.append(mk('li', null, String(t).trim())); });
       d.append(ul);
-      if (i < 3) { sheetBox.append(d); return; }
+      if (i < 3) { c3.append(d); return; }
       // 최근 3개만 펼치고, 나머지는 '지난 업데이트 보기'로 접어 둬요 (개인정보가 너무 멀어지지 않게)
-      if (!olds) { olds = document.createElement('details'); olds.append(mk('summary', null, '지난 업데이트 보기 (' + (I.notes.length - 3) + '개)')); sheetBox.append(olds); }
+      if (!olds) { olds = document.createElement('details'); olds.append(mk('summary', null, '지난 업데이트 보기 (' + (I.notes.length - 3) + '개)')); c3.append(olds); }
       olds.append(d);
     });
-    sheetBox.append(mk('div', 'sec', '개인정보'));
-    sheetBox.append(mk('p', null, I.privacy));
-    var pg = mk('p', null, '다운로드 페이지: ' + PAGE); pg.style.userSelect = 'text'; sheetBox.append(pg);
+    var c4 = mk('div', 'ai-card'); sheetBox.append(c4);
+    c4.append(mk('div', 'sec ai-t', '개인정보'));
+    c4.append(mk('p', null, I.privacy));
+    var pg = mk('p', null, '다운로드 페이지: ' + PAGE); pg.style.userSelect = 'text'; c4.append(pg);
   }
 
   // 정보 창의 상태 글·받는 정도·버튼만 다시 그려요 (창 전체를 다시 그리지 않아서 스크롤이 그대로예요)
@@ -151,7 +156,7 @@
   function open() {
     close();
     layer = mk('div', 'dim');
-    sheetBox = mk('div', 'sheet'); sheetBox.setAttribute('role', 'dialog');
+    sheetBox = mk('div', 'sheet ai-sheet'); sheetBox.setAttribute('role', 'dialog');
     layer.append(sheetBox);
     layer.addEventListener('click', function (e) { if (e.target === layer) close(); });
     document.body.append(layer);
