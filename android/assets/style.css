@@ -136,3 +136,4 @@ main{padding:4px 16px 140px;max-width:760px;margin:0 auto}
 .ai-sheet .shx{color:var(--ai-ink2)!important}
 .ai-sheet .ai-d{margin-left:8px;font-weight:400;font-size:13px;color:var(--ai-ink2)}
 .ai-sheet .note ul{list-style:disc}
+.ai-sheet .ai-upd .btn,.ai-sheet #updRow .btn{flex:0 0 auto!important;min-height:40px!important;padding:8px 18px!important}
