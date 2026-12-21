@@ -111,6 +111,27 @@
       bk.append(b1, b2); c2.append(bk);
       }
     }
+    // 화면: 화면 색·글자 크기 (모든 앱 같은 카드, 백업 아래, 12/21). 앱이 window.APP_VIEW = { get, set, sizes } 를 줌
+    var V = I.view || window.APP_VIEW || null;
+    if (V) {
+      var cv = mk('div', 'ai-card'); cv.id = 'vw'; sheetBox.append(cv);
+      var paintV = function () {
+        cv.textContent = ''; cv.append(mk('div', 'sec ai-t', '화면'));
+        var cur = {}; try { cur = V.get() || {}; } catch (e) { cur = {}; }
+        var row = function (lab, k, opts) {
+          var r = mk('div', 'vrow'); r.append(mk('span', null, lab));
+          opts.forEach(function (o) {
+            var on = String(cur[k]) === String(o[0]), b = mk('button', 'vc', o[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.setAttribute('data-vk', k); b.setAttribute('data-vv', String(o[0]));
+            b.onclick = function () { try { V.set(k, String(o[0])); } catch (e) { /* 무시 */ } paintV(); };
+            r.append(b);
+          });
+          cv.append(r);
+        };
+        row('화면 색', 'theme', [['auto', '폰 설정 따라'], ['light', '밝게'], ['dark', '어둡게']]);
+        row('글자 크기', 'size', V.sizes || []);
+      };
+      paintV();
+    }
     var c3 = mk('div', 'ai-card'); sheetBox.append(c3);
     c3.append(mk('div', 'sec ai-t', '업데이트 내용'));
     var olds = null;

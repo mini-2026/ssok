@@ -121,6 +121,8 @@ main{padding:4px 16px 140px;max-width:760px;margin:0 auto}
 .ai-sheet .ai-v{display:inline-flex!important;align-items:center;height:26px;padding:0 10px!important;margin:0!important;border-radius:999px!important;background:#FFFFFF!important;color:#6B6F76!important;box-shadow:inset 0 0 0 1.5px #D9DCE1!important;font:700 12px/1 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important}
 .ai-sheet .ai-v.up{background:#FFE58A!important;color:#7A4F00!important;box-shadow:inset 0 0 0 1.5px #F5B400!important}
 .ai-sheet .ai-card{background:var(--ai-card);border-radius:16px;padding:14px 16px;margin:12px 0 0}
+/* 화면 카드 — 모든 앱 같게(12/21) */
+.ai-sheet .vrow{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:10px}.ai-sheet .vrow>span{flex:0 0 auto;min-width:56px;font-size:14px;color:var(--ai-ink2)}.ai-sheet .vrow .vc{position:relative;flex:1 1 auto;white-space:nowrap;min-height:44px;margin:0;padding:8px 6px;border-radius:999px;border:0;background:var(--ai-btn);color:var(--ai-ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}.ai-sheet .vrow .vc::after{content:"";position:absolute;inset:-2px 0}.ai-sheet .vrow .vc[aria-pressed="true"]{background:#FFE58A;color:#7A4F00;box-shadow:inset 0 0 0 1.5px #F5B400}
 .ai-sheet .ai-t{display:block;margin:0 0 8px!important;padding:0!important;border:0!important;font:800 15px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important;color:var(--ai-ink)!important;text-transform:none}
 .ai-sheet .ai-st{margin:0 0 10px!important;font-weight:700!important;font-size:15px!important;color:var(--ai-ink)!important}
 .ai-sheet .ai-card p,.ai-sheet .ai-card li,.ai-sheet .ai-card summary{color:var(--ai-ink2)!important;font-size:14px!important}
@@ -147,3 +149,8 @@ main{padding:4px 16px 140px;max-width:760px;margin:0 auto}
 .ai-sheet .ai-upd button.btn,.ai-sheet #updRow button.btn{min-height:40px!important;height:auto!important}
 @keyframes ai-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.ai-sheet .ai-chk.spin svg{animation:none}}
+
+/* 어둡게 — 폰 설정 따라(auto)·어둡게. 다크 색을 미디어 쿼리에 직접 둬서 브라우저가 억지로 뒤집지 않게 (12/21) */
+:root[data-theme="light"]{color-scheme:only light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1A1714;--card:#25211D;--tx:#EFE8DF;--sub:#B3A69A;--line:#3A332C;--ac:#E8845A;--acTx:#1A1714;--soft:#3A2A20;color-scheme:dark}:root:not([data-theme="light"]) .ai-sheet{--ai-bg:#1B1F27;--ai-card:#242A35;--ai-ink:#EDEFF3;--ai-ink2:#A9B1BE;--ai-line:#343B48;--ai-btn:#323947}}
+:root[data-theme="dark"]{--bg:#1A1714;--card:#25211D;--tx:#EFE8DF;--sub:#B3A69A;--line:#3A332C;--ac:#E8845A;--acTx:#1A1714;--soft:#3A2A20;color-scheme:dark}:root[data-theme="dark"] .ai-sheet{--ai-bg:#1B1F27;--ai-card:#242A35;--ai-ink:#EDEFF3;--ai-ink2:#A9B1BE;--ai-line:#343B48;--ai-btn:#323947}
