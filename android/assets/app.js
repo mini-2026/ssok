@@ -2,7 +2,8 @@
 {
 'use strict';
 /* 화면 색·글자 크기: 정보 창(왼쪽 아래 버전) '화면' 카드에서 바꿈 (모든 앱 같게, 12/21). 화면 색 기본은 밝게 */
-{const VK='ssok_view';let v={theme:'light',size:1};try{const o=JSON.parse(localStorage.getItem(VK)||'{}');if(['auto','light','dark'].includes(o.theme))v.theme=o.theme;if([1,1.15,1.3].includes(o.size))v.size=o.size}catch(e){}
+{const VK='ssok_view';let v={theme:'light',size:1};try{const o=JSON.parse(localStorage.getItem(VK)||'{}');if(['auto','light','dark'].includes(o.theme)&&o.thLight2)v.theme=o.theme;v.thLight2=1;/* 12/21 저장된 화면 색을 한 번 밝게 */if([1,1.15,1.3].includes(o.size))v.size=o.size}catch(e){}
+ try{localStorage.setItem(VK,JSON.stringify(v))}catch(e){}
  const apply=()=>{const r=document.documentElement;if(v.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',v.theme);r.style.zoom=v.size===1?'':String(v.size);
   const dk=v.theme==='dark'||(v.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches),m=document.querySelector('meta[name=theme-color]');if(m)m.content=dk?'#1A1714':'#F4EFE6'};
  window.APP_VIEW={sizes:[[1,'보통'],[1.15,'크게'],[1.3,'아주 크게']],get:()=>({theme:v.theme,size:v.size}),
