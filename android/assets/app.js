@@ -1,6 +1,13 @@
 /* 쏙: 캡처를 폴더별로 모아 두는 앱. 모든 데이터는 이 기기(IndexedDB)에만 저장해요. */
 {
 'use strict';
+/* 화면 색·글자 크기: 정보 창(왼쪽 아래 버전) '화면' 카드에서 바꿈 (모든 앱 같게, 12/21). 화면 색 기본은 밝게 */
+{const VK='ssok_view';let v={theme:'light',size:1};try{const o=JSON.parse(localStorage.getItem(VK)||'{}');if(['auto','light','dark'].includes(o.theme))v.theme=o.theme;if([1,1.15,1.3].includes(o.size))v.size=o.size}catch(e){}
+ const apply=()=>{const r=document.documentElement;if(v.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',v.theme);r.style.zoom=v.size===1?'':String(v.size);
+  const dk=v.theme==='dark'||(v.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches),m=document.querySelector('meta[name=theme-color]');if(m)m.content=dk?'#1A1714':'#F4EFE6'};
+ window.APP_VIEW={sizes:[[1,'보통'],[1.15,'크게'],[1.3,'아주 크게']],get:()=>({theme:v.theme,size:v.size}),
+  set:(k,x)=>{if(k==='theme'&&['auto','light','dark'].includes(x))v.theme=x;else if(k==='size'&&[1,1.15,1.3].includes(+x))v.size=+x;else return;apply();try{localStorage.setItem(VK,JSON.stringify(v))}catch(e){}}};
+ apply();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',apply)}catch(e){}}
 const I={
  back:'<path d="M15 18l-6-6 6-6"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',check:'<path d="M5 12l5 5 9-10"/>',
  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',move:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/>',
