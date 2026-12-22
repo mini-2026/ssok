@@ -22,6 +22,10 @@ const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COLORS=['#B54E26','#4A7BD0','#3E9C74','#9A6BC4','#C79A2B','#4A9FB0','#B5527A'];
 const SUGGEST=['요리법','쇼핑','육아팁','여행','공부','건강'];
+// 기본 폴더 그림 (이름이 같을 때만). 캡처가 들어가면 캡처가 대신 보여요
+const FPIC=new Map([['요리법','cook'],['쇼핑','shop'],['육아팁','baby'],['여행','trip'],['공부','study'],['건강','health']]);
+const fpic=n=>FPIC.has(n)?`<img src="img/${FPIC.get(n)}.webp" alt="" width="64" height="64">`:'';
+const epic=k=>`<img class="epic" src="img/${k}.webp" alt="" width="144" height="144">`;
 /* 캡처 속 글자로 폴더를 추천할 때 쓰는 낱말 (폴더 이름이 이것과 같을 때만 써요) */
 const WORDS={'요리법':['레시피','재료','큰술','작은술','티스푼','분량','인분','볶','끓','굽','양념','조리','반죽','에어프라이어','오븐','간장','설탕','소금','다진'],
  '쇼핑':['원','할인','쿠폰','배송','장바구니','구매','주문','결제','최저가','무료배송','리뷰','사이즈','옵션','특가','정가'],
@@ -57,17 +61,17 @@ function render(){
   hd.innerHTML=`<h1>쏙</h1><button type="button" class="ib" data-a="search" aria-label="찾기">${ic('search')}</button><button type="button" class="ib" data-a="hmenu" aria-label="메뉴 (백업·폴더 순서)">${ic('more')}</button>`;
   const inbox=inFolder(null);
   if(!S.folders.length&&!S.items.length){
-   mn.innerHTML=demoBar+`<div class="empty"><div class="big">${ic('shot')}</div><h2>캡처를 폴더별로 모아 둬요</h2><p>앨범에 섞인 캡처를 가져와서<br>요리법·쇼핑처럼 폴더로 나눠 둘 수 있어요</p><button type="button" class="go" data-a="import">${ic('shot')}캡처 가져오기</button>
-   <div class="lbl">자주 쓰는 폴더 바로 만들기</div><div class="chips">${SUGGEST.map(n=>`<button type="button" class="chip" data-a="quick" data-n="${n}">+ ${n}</button>`).join('')}</div>
+   mn.innerHTML=demoBar+`<div class="empty">${epic('hello')}<h2>캡처를 폴더별로 모아 둬요</h2><p>앨범에 섞인 캡처를 가져와서<br>요리법·쇼핑처럼 폴더로 나눠 둘 수 있어요</p><button type="button" class="go" data-a="import">${ic('shot')}캡처 가져오기</button>
+   <div class="lbl">자주 쓰는 폴더 바로 만들기</div><div class="chips">${SUGGEST.map(n=>`<button type="button" class="chip" data-a="quick" data-n="${n}">${fpic(n)}+ ${n}</button>`).join('')}</div>
    <p style="margin-top:20px"><button type="button" class="link" data-a="demoOn">예시로 둘러보기</button></p><p><button type="button" class="link" data-a="restore">백업 불러오기</button></p></div>`;fab.classList.add('hide');renderSelBar();return;}
   const bb=bakBanner();mn.innerHTML=demoBar+(bb||oldBanner())+(inbox.length?`<button type="button" class="inbox" data-a="open" data-id="">${ic('inbox')}<span><b>정리 안 한 캡처 ${inbox.length}장</b><small>눌러서 폴더로 옮겨 주세요</small></span></button>`:'')+
-  `<div class="grid">${S.folders.map(f=>{const its=inFolder(f.id),c=its.slice(0,4);return `<button type="button" class="fd" data-a="open" data-id="${esc(f.id)}"><div class="cov ${c.length<2?'one':''}">${c.length?c.map(i=>`<img src="${src(i,'thumb')}" alt="" loading="lazy">`).join(''):`<div class="ph" style="background:${esc(f.color)}">${ic('folder')}</div>`}</div><div class="nm"><b>${f.pin?`<span class="pin" aria-label="고정">${ic('pin')}</span>`:''}${esc(f.name)}</b><small>${its.length}장</small></div></button>`}).join('')}
+  `<div class="grid">${S.folders.map(f=>{const its=inFolder(f.id),c=its.slice(0,4);return `<button type="button" class="fd" data-a="open" data-id="${esc(f.id)}"><div class="cov ${c.length<2?'one':''}">${c.length?c.map(i=>`<img src="${src(i,'thumb')}" alt="" loading="lazy">`).join(''):`<div class="ph" style="background:${esc(f.color)}">${fpic(f.name)?`<span class="fp">${fpic(f.name)}</span>`:ic('folder')}</div>`}</div><div class="nm"><b>${f.pin?`<span class="pin" aria-label="고정">${ic('pin')}</span>`:''}${esc(f.name)}</b><small>${its.length}장</small></div></button>`}).join('')}
   <button type="button" class="fd add" data-a="newFolder">${ic('plus')}새 폴더</button></div>`;
  } else if(S.view==='folder'){
   const its=inFolder(S.folder),isInbox=S.folder===null,sel=S.sel;
   hd.innerHTML=sel?`<button type="button" class="ib" data-a="selOff" aria-label="고르기 끝내기">${ic('x')}</button><h1>${sel.size}장 골랐어요</h1><button type="button" class="go2" data-a="selAll" style="margin-right:4px">${sel.size===its.length&&its.length?'선택 모두 취소':'모두 고르기'}</button>`
    :`<button type="button" class="ib" data-a="home" aria-label="뒤로">${ic('back')}</button><h1>${esc(fname(S.folder))}</h1>${its.length?`<button type="button" class="ib" data-a="selOn" aria-label="여러 장 고르기">${ic('sel')}</button>`:''}${isInbox?'':`<button type="button" class="ib" data-a="fmenu" aria-label="폴더 메뉴">${ic('more')}</button>`}`;
-  mn.innerHTML=demoBar+(its.length?`<div class="shots">${its.map(shot).join('')}</div>`:`<div class="empty"><h2>${isInbox?'모두 정리했어요':'아직 캡처가 없어요'}</h2><p>${isInbox?'새 캡처를 가져오면 여기에 모여요':'캡처를 가져올 때 이 폴더를 고르면 돼요'}</p>${isInbox?'':`<button type="button" class="go" data-a="import">캡처 가져오기</button>`}</div>`);
+  mn.innerHTML=demoBar+(its.length?`<div class="shots">${its.map(shot).join('')}</div>`:`<div class="empty">${epic(isInbox?'done':'hello')}<h2>${isInbox?'모두 정리했어요':'아직 캡처가 없어요'}</h2><p>${isInbox?'새 캡처를 가져오면 여기에 모여요':'캡처를 가져올 때 이 폴더를 고르면 돼요'}</p>${isInbox?'':`<button type="button" class="go" data-a="import">캡처 가져오기</button>`}</div>`);
  } else {
   if(!document.getElementById('q')){
    hd.innerHTML=`<button type="button" class="ib" data-a="home" aria-label="뒤로">${ic('back')}</button><input id="q" type="search" placeholder="${canOcr?'캡처 속 글자·메모·폴더 이름으로 찾기':'메모·폴더 이름으로 찾기'}" style="margin-right:8px" enterkeyhint="search" aria-label="찾기">`;
@@ -75,7 +79,7 @@ function render(){
   }
   const q=S.q.trim().toLowerCase();
   const res=q?S.items.filter(i=>(i.memo||'').toLowerCase().includes(q)||fname(i.folderId).toLowerCase().includes(q)||(i.text||'').toLowerCase().includes(q)).sort((a,b)=>b.added-a.added):[];
-  mn.innerHTML=demoBar+(q?(res.length?`<div class="res-h">${res.length}장 찾았어요</div><div class="shots">${res.map(shot).join('')}</div>`:`<div class="empty"><h2>찾는 캡처가 없어요</h2><p>다른 단어로 찾아 주세요</p></div>`)
+  mn.innerHTML=demoBar+(q?(res.length?`<div class="res-h">${res.length}장 찾았어요</div><div class="shots">${res.map(shot).join('')}</div>`:`<div class="empty">${epic('find')}<h2>찾는 캡처가 없어요</h2><p>다른 단어로 찾아 주세요</p></div>`)
    :`<div class="tip">${canOcr?'캡처 속 글자(예: 김치찌개), 메모, 폴더 이름으로 찾을 수 있어요.':'메모와 폴더 이름으로 찾을 수 있어요. 캡처 속 글자로 찾기는 안드로이드 앱에서 돼요.'}</div>`);
  }
  renderSelBar();

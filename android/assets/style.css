@@ -37,8 +37,10 @@ main{padding:4px 16px 140px;max-width:760px;margin:0 auto}
 .sh .mm{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.65));color:#fff;font-size:13px;padding:14px 6px 4px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tag{position:absolute;left:6px;top:6px;background:#FFF4CC;color:#5A4500;font-size:11px;padding:1px 6px;border-radius:6px;font-weight:700}
 .empty{text-align:center;padding:48px 8px 24px}
-.empty .big{width:84px;height:84px;margin:0 auto 12px;border-radius:24px;background:var(--soft);color:var(--ac);display:grid;place-items:center}
-.empty .big svg{width:42px;height:42px}
+.empty .epic{display:block;width:144px;height:144px;margin:0 auto 12px}
+.chip img{width:26px;height:26px;margin:0 6px 0 -4px;vertical-align:-8px}
+.cov .fp{width:84px;height:84px;border-radius:50%;background:#FFFDF8;display:grid;place-items:center}
+.cov .fp img{width:58px;height:58px;object-fit:contain}
 .empty h2{font-size:20px;margin:0 0 6px}.empty p{color:var(--sub);margin:0 0 20px}
 .go{background:var(--ac);color:var(--acTx);border-radius:12px;padding:0 20px;font-weight:700;display:inline-flex;align-items:center;gap:6px;justify-content:center}
 .go2{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 16px;font-weight:600}
