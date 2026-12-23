@@ -354,10 +354,10 @@ async function makeBackup(its){if(busy)return;busy=true;
    Bridge.bakSave(name);return}
   download(file,name);bakDone()}
  catch(e){toast('백업 파일을 만들지 못했어요')}finally{busy=false}}
-function bakDone(){try{localStorage.setItem('ssok_bak',String(Date.now()))}catch(e){}render();toast('백업 파일을 저장했어요')}
+function bakDone(){try{localStorage.setItem('ssok_bak',String(Date.now()))}catch(e){}if(window.__bakMark)window.__bakMark();render();toast('백업 파일을 저장했어요')}
 window.onBakSaved=r=>{if(r>0)bakDone();else if(r<0)toast('백업 파일을 저장하지 못했어요');else toast('백업을 취소했어요')};
 
-if(window.APP_INFO)APP_INFO.backup={save:()=>backupSheet(),open:()=>bakIn.click()}; // 버전 정보 창의 '내 기록 백업'
+if(window.APP_INFO)APP_INFO.backup={save:()=>backupSheet(),open:()=>bakIn.click(),hasData:()=>!!(S.items.length||S.folders.length)}; // 버전 정보 창의 '내 기록 백업'
 const bakIn=document.createElement('input');bakIn.type='file';bakIn.accept='.ssok,application/octet-stream';bakIn.className='hide';document.body.appendChild(bakIn);
 bakIn.onchange=()=>{const f=bakIn.files[0];bakIn.value='';if(f)readBackup(f)};
 const ID=/^[a-z0-9]{1,30}$/,IMG=/^image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp)$/;

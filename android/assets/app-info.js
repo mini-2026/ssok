@@ -103,6 +103,7 @@
     if (I.backup) {
       var c2 = mk('div', 'ai-card'); sheetBox.append(c2);
       c2.append(mk('div', 'sec ai-t', '내 기록 백업'));
+      var bkDay = mk('p', 'ai-st', bakText()); c2.append(bkDay);
       if (I.backup.block) { I.backup.block(function () { close(); }).forEach(function (n) { if (n) c2.append(n); }); }
       else {
       var bk = mk('div', 'two');
@@ -184,8 +185,58 @@
     return s;
   }
 
+  /* ── 백업 알림: 마지막으로 백업한 때를 기록하고, 오래 지났으면 화면 아래에 한 줄로 알려 준다 (12/23).
+     앱이 APP_INFO.backup.hasData = fn -> true/false 를 주면 그걸 쓰고, 없으면 저장된 기록 크기로 짐작한다 ── */
+  var BAK_ID = 'bak:' + (I.repo || I.name || 'app'), BAK_OLD = 30, BAK_HUSH = 14;
+  function bakNum(k) { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } }
+  function bakStamp(k) { try { localStorage.setItem(k, String(Date.now())); } catch (e) { /* 저장 공간이 차도 그냥 넘어간다 */ } }
+  function bakMark() { bakStamp(BAK_ID + ':at'); bakClose(); }
+  function bakDays() { var v = bakNum(BAK_ID + ':at'); return v ? Math.floor((Date.now() - v) / 864e5) : -1; }
+  function bakText() {
+    var d = bakDays();
+    return d < 0 ? '아직 백업한 적이 없어요' : '마지막 백업: ' + (d === 0 ? '오늘' : d + '일 전');
+  }
+  function bakHasData() {
+    if (I.backup && typeof I.backup.hasData === 'function') { try { return !!I.backup.hasData(); } catch (e) { return false; } }
+    var n = 0;
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('bak:') !== 0) n += (localStorage.getItem(k) || '').length; } } catch (e) { return false; }
+    return n > 1500;
+  }
+  var bakHost = null;
+  function bakClose() { if (bakHost) { try { bakHost.remove(); } catch (e) { /* 무시 */ } bakHost = null; } }
+  function bakShow() {
+    if (bakHost || !I.backup || !document.body) return;
+    var d = bakDays();
+    if (d >= 0 && d < BAK_OLD) return;
+    if (Date.now() - bakNum(BAK_ID + ':snz') < BAK_HUSH * 864e5) return;
+    if (!bakHasData()) return;
+    bakHost = document.createElement('div');
+    bakHost.style.cssText = 'position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482000;pointer-events:none';
+    document.body.appendChild(bakHost);
+    var sr = bakHost.attachShadow ? bakHost.attachShadow({ mode: 'open' }) : bakHost;
+    sr.innerHTML = '<style>:host{all:initial}' +
+      '.b{font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;align-items:center;gap:10px;' +
+      'margin:0 10px;padding:12px 14px;border-radius:16px;background:#fffdf2;border:1px solid #F5B400;' +
+      'box-shadow:0 6px 20px rgba(0,0,0,.14);color:#16202b;box-sizing:border-box;pointer-events:auto}' +
+      '.t{flex:1;min-width:0}.t b{display:block;font-size:15px;font-weight:700}.t small{display:block;color:#4a5664;font-size:13px;margin-top:2px}' +
+      'button{font:inherit;border:0;border-radius:12px;cursor:pointer;min-width:48px;min-height:48px}' +
+      '.go{background:#16202b;color:#fff;font-weight:700;padding:0 14px}' +
+      '.x{background:transparent;color:#4a5664;font-size:20px;line-height:1;width:48px}' +
+      '@media (prefers-color-scheme:dark){.b{background:#2b2721;border-color:#F5B400;color:#f2f5f7}.t small{color:#c3ccd6}.go{background:#F5B400;color:#201a0c}.x{color:#c3ccd6}}' +
+      '</style><div class="b"><span class="t"><b>' + (d < 0 ? '아직 백업한 적이 없어요' : '백업한 지 ' + d + '일 지났어요') + '</b>' +
+      '<small>폰을 바꾸거나 앱을 지우면 기록이 사라져요</small></span>' +
+      '<button class="go" type="button" data-b="now">백업</button>' +
+      '<button class="x" type="button" data-b="later" aria-label="나중에 하기">\u00d7</button></div>';
+    sr.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-b]') : null; if (!t) return;
+      if (t.getAttribute('data-b') === 'later') { bakStamp(BAK_ID + ':snz'); bakClose(); return; }
+      bakClose(); try { open(); } catch (er) { /* 무시 */ }
+    });
+  }
+  setTimeout(function () { try { bakShow(); } catch (e) { /* 무시 */ } }, 2500);
+  window.__bakMark = bakMark;
   function open() {
-    close();
+    close(); bakClose(); // 정보 창을 열면 백업 알림 줄을 먼저 닫는다 (겹쳐 보임, 12/23)
     layer = mk('div', 'dim');
     sheetBox = mk('div', 'sheet ai-sheet'); sheetBox.setAttribute('role', 'dialog');
     layer.append(sheetBox);
