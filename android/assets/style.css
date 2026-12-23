@@ -114,6 +114,8 @@ main{padding:4px 16px 140px;max-width:760px;margin:0 auto}
 
 /* 버전 표시 — 모든 앱·게임 공통(크기·모양·색 같게, 12/13). 평소: 흰 알약 / 업데이트 필요: 연노랑 바탕+노란 테두리 */
 #ver{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;height:26px!important;min-height:26px!important;width:auto!important;min-width:0!important;padding:0 10px!important;border:0!important;border-radius:999px!important;background:#FFFFFF!important;color:#6B6F76!important;box-shadow:inset 0 0 0 1.5px #D9DCE1!important;font:700 12px/1 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important;letter-spacing:0!important;text-decoration:none!important;text-shadow:none!important;opacity:1!important}
+/* 글자 크기를 키워도 버전 알약은 그대로 (바깥 zoom을 되돌림) */
+#ver{zoom:var(--vz,1)!important}
 #ver.new{background:#FFE58A!important;color:#7A4F00!important;box-shadow:inset 0 0 0 1.5px #F5B400!important}
 #ver::after{content:"";position:absolute;inset:-11px -8px}
 /* 정보 창 — 모든 앱·게임 같은 카드 묶음(12/13). 아래 앱 CSS를 덮어써요 */
