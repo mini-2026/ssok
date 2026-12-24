@@ -88,6 +88,11 @@ main{padding:4px 16px 140px;max-width:760px;margin:0 auto}
 .note b{display:block;font-size:13px;color:var(--sub)}
 .note ul{margin:4px 0 0;padding-left:18px}
 .sheet details>summary{color:var(--ac);cursor:pointer;padding:10px 2px;font-weight:600;min-height:44px}
+/* 지난 업데이트 접기 — 누르는 곳 48px, 화살표 표시 (모든 앱·게임 같게) */
+.sheet details>summary{list-style:none;display:flex;align-items:center;min-height:48px}
+.sheet details>summary::-webkit-details-marker{display:none}
+.sheet details>summary::after{content:"\25BE";margin-left:6px}
+.sheet details[open]>summary::after{content:"\25B4"}
 .upbar{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:10px}
 .upbar i{display:block;height:100%;background:var(--ac)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
