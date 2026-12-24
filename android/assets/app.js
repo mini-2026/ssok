@@ -312,7 +312,30 @@ async function sendBlob(b,onStep){if(!Bridge.bakStart())return false;const C=3<<
  for(let o=0;o<b.size;o+=C){const d=await blobToData(b.slice(o,o+C));if(!Bridge.bakWrite(d.slice(d.indexOf(',')+1))){return false}onStep&&onStep(Math.min(o+C,b.size),b.size)}return true}
 
 /* ---------- 백업·불러오기 (캡처·폴더·메모를 파일 한 개로) ---------- */
-const MAGIC='SSOKBAK1',BAK_MAX=2000*1024*1024;
+const MAGIC='SSOKBAK1',MAGIC2='SSOKBAK2',BAK_MAX=2000*1024*1024;
+// 백업 잠금: 비밀번호로 암호화 (PBKDF2-SHA256 60만 번 + AES-GCM, 다른 앱과 같은 방식 · 폰 안에서만 처리)
+// 캡처가 많아 파일이 크기 때문에 한 장씩 따로 잠가요. 잠근 파일은 맨 앞이 SSOKBAK2예요.
+const LOCK=(()=>{
+ const IT=600000;
+ const ok=()=>!!(window.crypto&&crypto.subtle&&crypto.getRandomValues&&window.TextEncoder);
+ const key=(pw,salt,it)=>crypto.subtle.importKey('raw',enc(String(pw)),'PBKDF2',false,['deriveKey'])
+  .then(k=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it||IT,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']));
+ const b64=u=>{let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)};
+ const unb64=t=>{try{const b=atob(String(t||'')),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}catch(e){return new Uint8Array(0)}};
+ // 블록 한 개 = 앞 12바이트 IV + 잠근 내용
+ const seal=async(k,buf)=>{const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,buf);return new Blob([iv,new Uint8Array(ct)])};
+ const open=async(k,buf)=>{const u=new Uint8Array(buf);if(u.length<13)throw 0;
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},k,u.slice(12))};
+ return {ok,IT,key,seal,open,b64,unb64};
+})();
+const PW_HINT='비밀번호 (선택, 8글자 이상)';
+// 새로 잠글 비밀번호 확인: 8글자 이상, 숫자만이면 한 번 더 확인 (막지는 않아요)
+let pwNumOk='';
+function pwCheck(v,say){
+ if(v.length<8){say('비밀번호는 8글자 이상으로 해 주세요');return false}
+ if(/^\d+$/.test(v)&&pwNumOk!==v){pwNumOk=v;say('숫자만 쓴 비밀번호는 알아내기 쉬워요. 글자를 섞어 주세요. 그래도 쓰려면 한 번 더 눌러 주세요');return false}
+ return true}
 const mb=n=>n>=1024*1024*1024?(n/1073741824).toFixed(1)+'GB':(n/1048576).toFixed(n<10485760?1:0)+'MB';
 const lastBak=()=>{try{return +localStorage.getItem('ssok_bak')||0}catch(e){return 0}};
 function bakBanner(){if(S.demo||S.items.length<30)return'';const l=lastBak(),now=Date.now(),D=864e5;let z=0;try{z=+localStorage.getItem('ssok_bak_snooze')||0}catch(e){}
@@ -338,38 +361,85 @@ function homeMenu(){const l=lastBak();
   if(m==='bak')backupSheet();else if(m==='res')bakIn.click();else if(m==='order')orderSheet();else if(m==='old')oldSheet()}))}
 function backupSheet(){if(S.demo){toast('예시를 닫은 뒤에 백업해 주세요');return}
  const its=S.items.filter(i=>i.full instanceof Blob);if(!its.length&&!S.folders.length){toast('아직 백업할 캡처가 없어요');return}
- const size=its.reduce((n,i)=>n+i.full.size+(i.thumb instanceof Blob?i.thumb.size:0),0);
+ const size=its.reduce((n,i)=>n+i.full.size+(i.thumb instanceof Blob?i.thumb.size:0)+56,0); // 56: 잠글 때 한 장마다 늘어나는 크기
  if(size>BAK_MAX){toast(`캡처가 너무 많아요 (${mb(size)}). 백업은 ${mb(BAK_MAX)}까지 돼요. 안 쓰는 캡처를 지운 뒤 다시 해 주세요`);return}
- sheet(`<h3>백업 파일로 저장</h3><p>캡처 ${its.length}장 · 폴더 ${S.folders.length}개 · 메모를 파일 한 개(약 ${mb(size)})로 저장해요.</p><div class="tip">휴대폰을 바꾸거나 앱을 지운 뒤에 '백업 불러오기'로 그대로 옮길 수 있어요. 드라이브 같은 다른 곳에 옮겨 두면 더 안전해요.</div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">저장하기</button></div>`,
-  (sh,o)=>sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;o.close();if(b.dataset.ok)makeBackup(its)}))}
-async function makeBackup(its){if(busy)return;busy=true;
- try{await flushDel();const blobs=[],meta=[];let off=0;const add=b=>{const r=[off,b.size,b.type||'image/png'];blobs.push(b);off+=b.size;return r};
-  for(const i of its){const f=add(i.full),t=i.thumb instanceof Blob?add(i.thumb):null;
-   meta.push({id:i.id,key:i.key||'',memo:i.memo||'',folderId:i.folderId||null,added:i.added,w:i.w||0,h:i.h||0,text:i.text??null,hash:i.hash||null,f,t})}
-  const head=enc(JSON.stringify({app:'ssok',v:1,made:Date.now(),folders:S.folders.map(f=>({id:f.id,name:f.name,color:f.color,created:f.created,order:ford(f),pin:!!f.pin})),items:meta}));
-  const hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,head.length,true);
-  const file=new Blob([enc(MAGIC),hl,head,...blobs],{type:'application/octet-stream'});
+ const canLock=LOCK.ok();
+ sheet(`<h3>백업 파일로 저장</h3><p>캡처 ${its.length}장 · 폴더 ${S.folders.length}개 · 메모를 파일 한 개(약 ${mb(size)})로 저장해요.</p>${canLock?`<div class="tip">🔒 캡처와 메모가 들어 있어서 비밀번호로 잠가 두면 안전해요. 비밀번호를 잊으면 열 수 없어요.</div><input type="password" id="bpw" style="margin:10px 0 0" maxlength="40" autocomplete="new-password" placeholder="${PW_HINT}" aria-label="${PW_HINT}" enterkeyhint="done"><div class="tip hide" id="berr" role="alert"></div>`:''}<div class="tip">휴대폰을 바꾸거나 앱을 지운 뒤에 '백업 불러오기'로 그대로 옮길 수 있어요. 드라이브 같은 다른 곳에 옮겨 두면 더 안전해요.</div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">저장하기</button></div>`,
+  (sh,o)=>sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;
+   if(b.dataset.ok){const v=canLock?(sh.querySelector('#bpw').value||''):'';if(v&&!pwCheck(v,m=>{const er=sh.querySelector('#berr');er.textContent=m;er.classList.remove('hide')}))return;o.close();makeBackup(its,v);return}
+   o.close()}))}
+let bakLocked=false;
+async function makeBackup(its,pw){if(busy)return;busy=true;bakLocked=!!pw;
+ try{await flushDel();
+  let kk=null,salt=null;
+  if(pw){try{salt=crypto.getRandomValues(new Uint8Array(16));kk=await LOCK.key(pw,salt,LOCK.IT)}
+   catch(e){toast('이 폰에서는 잠글 수 없어요. 비밀번호 칸을 비우면 잠그지 않고 저장돼요');return}}
+  const blobs=[],meta=[];let off=0;
+  const add=async b=>{const part=kk?await LOCK.seal(kk,await b.arrayBuffer()):b;
+   const r=[off,part.size,b.type||'image/png'];blobs.push(part);off+=part.size;return r};
+  let n=0;
+  for(const i of its){const f=await add(i.full),t=i.thumb instanceof Blob?await add(i.thumb):null;
+   meta.push({id:i.id,key:i.key||'',memo:i.memo||'',folderId:i.folderId||null,added:i.added,w:i.w||0,h:i.h||0,text:i.text??null,hash:i.hash||null,f,t});
+   if(kk&&++n%10===0)toast(`잠그는 중… ${n}/${its.length}`)}
+  const headTxt=JSON.stringify({app:'ssok',v:1,made:Date.now(),folders:S.folders.map(f=>({id:f.id,name:f.name,color:f.color,created:f.created,order:ford(f),pin:!!f.pin})),items:meta});
+  let parts;
+  if(kk){const hb=new Uint8Array(await (await LOCK.seal(kk,enc(headTxt))).arrayBuffer());
+   const hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,hb.length,true);
+   const info=enc(JSON.stringify({app:'ssok',v:2,it:LOCK.IT,s:LOCK.b64(salt)}));
+   const il=new Uint8Array(4);new DataView(il.buffer).setUint32(0,info.length,true);
+   parts=[enc(MAGIC2),il,info,hl,hb,...blobs]}
+  else{const head=enc(headTxt);const hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,head.length,true);
+   parts=[enc(MAGIC),hl,head,...blobs]}
+  const file=new Blob(parts,{type:'application/octet-stream'});
   const d=new Date(),name=`쏙백업-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.ssok`;
   if(APP&&Bridge.bakSave){toast('백업 파일 만드는 중…');if(!await sendBlob(file,(k,n)=>toast(`백업 파일 만드는 중… ${Math.round(k/n*100)}%`))){try{Bridge.bakAbort()}catch(e){}toast('백업 파일을 만들지 못했어요. 휴대폰 저장 공간을 확인해 주세요');return}
    Bridge.bakSave(name);return}
   download(file,name);bakDone()}
  catch(e){toast('백업 파일을 만들지 못했어요')}finally{busy=false}}
-function bakDone(){try{localStorage.setItem('ssok_bak',String(Date.now()))}catch(e){}if(window.__bakMark)window.__bakMark();render();toast('백업 파일을 저장했어요')}
+function bakDone(){try{localStorage.setItem('ssok_bak',String(Date.now()))}catch(e){}if(window.__bakMark)window.__bakMark();render();toast((bakLocked?'잠근 ':'')+'백업 파일을 저장했어요')}
 window.onBakSaved=r=>{if(r>0)bakDone();else if(r<0)toast('백업 파일을 저장하지 못했어요');else toast('백업을 취소했어요')};
 
 if(window.APP_INFO)APP_INFO.backup={save:()=>backupSheet(),open:()=>bakIn.click(),hasData:()=>!!(S.items.length||S.folders.length)}; // 버전 정보 창의 '내 기록 백업'
 const bakIn=document.createElement('input');bakIn.type='file';bakIn.accept='.ssok,application/octet-stream';bakIn.className='hide';document.body.appendChild(bakIn);
 bakIn.onchange=()=>{const f=bakIn.files[0];bakIn.value='';if(f)readBackup(f)};
 const ID=/^[a-z0-9]{1,30}$/,IMG=/^image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp)$/;
+const bakBad=()=>toast('쏙 백업 파일(.ssok)이 아니거나 망가진 파일이에요. 다른 백업 파일을 골라 주세요');
+// 잠근 백업: 비밀번호를 받아 머리글을 열고, 캡처는 불러올 때 한 장씩 열어요
+function lockedBackup(file){
+ if(!LOCK.ok()){toast('이 폰에서는 잠근 백업을 열 수 없어요');return}
+ sheet(`<h3>잠근 백업이에요</h3><p>백업할 때 넣은 비밀번호를 넣어 주세요.</p><input type="password" id="rpw" maxlength="40" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호" enterkeyhint="done"><div class="tip hide" id="rerr" role="alert"></div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">열기</button></div>`,(sh,o)=>{
+  const inp=sh.querySelector('#rpw'),say=m=>{const er=sh.querySelector('#rerr');er.textContent=m;er.classList.toggle('hide',!m)};setTimeout(()=>{try{inp.focus()}catch(e){}},120);let wait=false;
+  const go=async()=>{if(wait)return;const pw=inp.value;if(!pw){say('비밀번호를 넣어 주세요');return}
+   wait=true;
+   try{const top=new Uint8Array(await file.slice(0,12).arrayBuffer());
+    const il=new DataView(top.buffer).getUint32(8,true);if(il<2||il>4096||12+il+4>file.size)return bakBad();
+    const info=JSON.parse(new TextDecoder().decode(await file.slice(12,12+il).arrayBuffer()));
+    if(!info||info.app!=='ssok'||info.v!==2||!Number.isInteger(info.it)||info.it<100000||info.it>1000000)return bakBad();
+    const salt=LOCK.unb64(info.s);if(salt.length!==16)return bakBad();
+    const hb=new Uint8Array(await file.slice(12+il,16+il).arrayBuffer());
+    const hl=new DataView(hb.buffer).getUint32(0,true);if(hl<13||hl>50*1048576||16+il+hl>file.size)return bakBad();
+    say('백업을 여는 중…');
+    const k=await LOCK.key(pw,salt,info.it);let h;
+    try{h=JSON.parse(new TextDecoder().decode(await LOCK.open(k,await file.slice(16+il,16+il+hl).arrayBuffer())))}
+    catch(e){say('비밀번호가 맞지 않아요. 다시 넣어 주세요');inp.select();return}
+    h.base=16+il+hl;o.close();useBackup(file,h,k)}
+   catch(e){bakBad()}finally{wait=false}};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
+  sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;if(b.dataset.ok)go();else o.close()})})}
 async function readBackup(file){
  if(file.size>BAK_MAX){toast(`백업 파일이 너무 커요 (${mb(file.size)}). ${mb(BAK_MAX)}까지 불러올 수 있어요`);return}
- const bad=()=>toast('쏙 백업 파일(.ssok)이 아니거나 망가진 파일이에요. 다른 백업 파일을 골라 주세요');
- let h;try{const top=new Uint8Array(await file.slice(0,12).arrayBuffer());if(new TextDecoder().decode(top.slice(0,8))!==MAGIC)return bad();
+ const bad=bakBad;
+ let h;try{const top=new Uint8Array(await file.slice(0,12).arrayBuffer());const mg=new TextDecoder().decode(top.slice(0,8));
+  if(mg===MAGIC2)return lockedBackup(file);
+  if(mg!==MAGIC)return bad();
   const hl=new DataView(top.buffer).getUint32(8,true);if(hl<2||hl>50*1048576||12+hl>file.size)return bad();
   h=JSON.parse(new TextDecoder().decode(await file.slice(12,12+hl).arrayBuffer()));h.base=12+hl}catch(e){return bad()}
+ return useBackup(file,h,null)}
+// k: 잠근 백업이면 열쇠, 아니면 null
+async function useBackup(file,h,k){const bad=bakBad;
  if(!h||h.app!=='ssok'||h.v!==1||!Array.isArray(h.folders)||!Array.isArray(h.items))return bad();
  const dataSize=file.size-h.base,str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
- const okPart=p=>Array.isArray(p)&&Number.isSafeInteger(p[0])&&Number.isSafeInteger(p[1])&&p[0]>=0&&p[1]>0&&p[1]<=60*1048576&&p[0]+p[1]<=dataSize&&IMG.test(p[2]);
+ const okPart=p=>Array.isArray(p)&&Number.isSafeInteger(p[0])&&Number.isSafeInteger(p[1])&&p[0]>=0&&p[1]>0&&p[1]<=60*1048576+28&&p[0]+p[1]<=dataSize&&IMG.test(p[2]);
  // 폴더: 같은 폴더(또는 같은 이름)가 있으면 그 폴더에 넣어요
  const fmap=new Map(),newF=[];let ord=S.folders.reduce((m,x)=>Math.max(m,ford(x)),0);
  for(const f of h.folders.slice(0,500)){if(!f||!ID.test(f.id))continue;const name=str(f.name,20).trim();if(!name)continue;
@@ -385,13 +455,15 @@ async function readBackup(file){
  const note=[skip&&`이미 있는 ${skip}장은 건너뛰어요`,broken&&`망가진 ${broken}장은 빼요`].filter(Boolean).join(' · ');
  sheet(`<h3>백업을 불러올까요?</h3><p>캡처 ${add.length}장${newF.length?`과 폴더 ${newF.length}개를`:'을'} 더해요. 지금 있는 캡처와 폴더는 그대로 둬요.</p>${note?`<div class="tip">${note}</div>`:''}<div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">불러오기</button></div>`,
   (sh,o)=>sh.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;o.close();if(!b.dataset.ok)return;
-   if(S.demo)demoOff();await flushDel();let fail=0,k=0;
+   if(S.demo)demoOff();await flushDel();let fail=0,cnt=0,brk=0;
    for(const f of newF){S.folders.push(f);await DB.put('folders',f)}sortF();
-   for(const it of add){if(!it.thumb){const t=await makeThumb(it.full);if(!t){fail++;continue}it.thumb=t.thumb;if(!it.w){it.w=t.w;it.h=t.h}}
+   for(const it of add){
+    if(k){try{it.full=new Blob([await LOCK.open(k,await it.full.arrayBuffer())],{type:it.full.type});if(it.thumb)it.thumb=new Blob([await LOCK.open(k,await it.thumb.arrayBuffer())],{type:it.thumb.type})}catch(e){brk++;continue}}
+    if(!it.thumb){const t=await makeThumb(it.full);if(!t){fail++;continue}it.thumb=t.thumb;if(!it.w){it.w=t.w;it.h=t.h}}
     // 파일 조각이 아니라 실제 내용으로 저장해요 (백업 파일을 지워도 남게)
     it.full=new Blob([await it.full.arrayBuffer()],{type:it.full.type});it.thumb=new Blob([await it.thumb.arrayBuffer()],{type:it.thumb.type});
-    if(!await DB.put('items',it)){fail++;continue}S.items.push(it);if(++k%20===0)toast(`불러오는 중… ${k}/${add.length}`)}
-   render();toast(fail?`캡처 ${k}장을 불러왔어요 · ${fail}장은 저장 공간이 부족해서 못 했어요`:`캡처 ${k}장을 불러왔어요`);
+    if(!await DB.put('items',it)){fail++;continue}S.items.push(it);if(++cnt%20===0)toast(`불러오는 중… ${cnt}/${add.length}`)}
+   render();toast(`캡처 ${cnt}장을 불러왔어요`+(fail?` · ${fail}장은 저장 공간이 부족해서 못 했어요`:'')+(brk?` · ${brk}장은 망가져서 뺐어요`:''));
    S.items.forEach(queueOcr);hashOld()}))}
 
 /* ---------- 이벤트 ---------- */
