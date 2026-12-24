@@ -11,7 +11,8 @@ class Q(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=ROOT))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{srv.server_port}/index.html'
-R = []
+R = []; PW = 'ssok-test-1234'
+SNZ = "localStorage.setItem('bak:mini-2026/ssok:snz', String(Date.now()))"  # 위쪽 백업 알림 줄은 '나중에 하기'를 누른 상태로 (화면 위 버튼을 덮음)
 def ok(name, cond, extra=''): R.append(('✅' if cond else '❌') + ' ' + name + ('' if cond else ' — ' + str(extra)[:200]))
 LAYOUT = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ui_test.py'), encoding='utf-8').read().split('LAYOUT = """')[1].split('"""')[0]
 def lay(pg, name): b = pg.evaluate(LAYOUT); ok('레이아웃 ' + name, not b, b)
@@ -19,7 +20,7 @@ def body(pg): return pg.inner_text('body')
 
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-    ctx = br.new_context(viewport={'width': 320, 'height': 700}, is_mobile=True, has_touch=True, accept_downloads=True)
+    ctx = br.new_context(viewport={'width': 320, 'height': 700}, is_mobile=True, has_touch=True, accept_downloads=True); ctx.add_init_script(SNZ)
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL); pg.evaluate("localStorage.setItem('ssok_tip','1')"); pg.wait_for_timeout(300)
     # 가져오기: 요리법 폴더
@@ -71,11 +72,28 @@ with sync_playwright() as p:
     ok('버전 정보 창에 백업 버튼', '내 기록 백업' in body(pg) and '백업 불러오기' in body(pg))
     pg.click('text=백업 파일로 저장'); pg.wait_for_timeout(300)
     ok('정보 창 백업 버튼이 백업 창을 엶', '캡처 3장' in body(pg)); pg.keyboard.press('Escape')
+    # 비밀번호로 잠근 백업
+    pg.goto(URL); pg.wait_for_timeout(400)
+    pg.click('[data-a=hmenu]'); pg.click('[data-m=bak]'); pg.wait_for_timeout(200)
+    pg.fill('#bpw', 'short'); pg.click('[data-ok]'); pg.wait_for_timeout(200)
+    ok('짧은 비밀번호는 막음', '8글자 이상으로' in body(pg) and pg.locator('#bpw').count() == 1)
+    pg.fill('#bpw', PW)
+    with pg.expect_download() as d: pg.click('[data-ok]')
+    d.value.save_as(OUT + '/lock.ssok'); pg.wait_for_timeout(300)
+    ok('잠근 백업 저장 안내', '잠근 백업 파일을 저장했어요' in body(pg))
+    raw = open(OUT + '/lock.ssok', 'rb').read(); plain = open(OUT + '/b.ssok', 'rb').read()
+    ok('잠근 파일에 메모·폴더·그림이 안 보임', raw[:8] == b'SSOKBAK2' and not any(x in raw for x in ('김치찌개'.encode(), '요리법'.encode(), b'folders', b'\x89PNG', b'JFIF', b'WEBP')))
+    ok('비교: 안 잠근 파일에는 보임', '김치찌개'.encode() in plain and b'\x89PNG' in plain)
+    n = int.from_bytes(raw[8:12], 'little'); hl = int.from_bytes(raw[12 + n:16 + n], 'little'); base = 16 + n + hl
+    def bad(name, b): open(OUT + '/' + name, 'wb').write(b)
+    bad('l_img.ssok', raw[:base + 100] + bytes([raw[base + 100] ^ 1]) + raw[base + 101:])        # 첫 캡처 1비트 바뀜
+    bad('l_it.ssok', raw[:12] + raw[12:12 + n].replace(b'600000', b'900000000'[:6]).replace(b'"it":900000', b'"it":99    ') + raw[12 + n:])
+    bad('l_len.ssok', raw[:8] + b'\xff\xff\xff\x7f' + raw[12:]); bad('l_cut.ssok', raw[:40])
     ok('스크립트 오류 없음(1)', not errs, errs[:2])
     ctx.close()
 
     # 새 휴대폰처럼 빈 상태에서 되살리기
-    ctx = br.new_context(viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True)
+    ctx = br.new_context(viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True); ctx.add_init_script(SNZ)
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL); pg.wait_for_timeout(500)
     with pg.expect_file_chooser() as fc: pg.click('[data-a=restore]')
@@ -96,5 +114,29 @@ with sync_playwright() as p:
     fc.value.set_files(OUT + '/b.ssok'); pg.wait_for_timeout(500)
     ok('같은 백업 두 번은 건너뜀', '이미 모두 있어요' in body(pg))
     ok('스크립트 오류 없음(2)', not errs, errs[:2])
+    # 잠근 백업 되살리기
+    ctx = br.new_context(viewport={'width': 320, 'height': 700}, is_mobile=True, has_touch=True); ctx.add_init_script(SNZ)
+    pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    def pick(f):
+        with pg.expect_file_chooser() as fc: pg.click('[data-a=restore]')
+        fc.value.set_files(OUT + '/' + f); pg.wait_for_timeout(500)
+    pg.goto(URL); pg.wait_for_timeout(500)
+    for f in ('l_it.ssok', 'l_len.ssok', 'l_cut.ssok'):
+        pick(f)
+        if pg.locator('#rpw').count(): pg.fill('#rpw', PW); pg.click('[data-ok]'); pg.wait_for_timeout(1500)
+        ok('망가진 잠근 백업 막음 ' + f, '망가진 파일' in body(pg) and '불러올까요' not in body(pg), body(pg)[-200:])
+        pg.goto(URL); pg.wait_for_timeout(400)
+    pick('lock.ssok'); lay(pg, '비밀번호 창 320px')
+    pg.fill('#rpw', 'wrong-password'); pg.click('[data-ok]'); pg.wait_for_timeout(2000)
+    ok('틀린 비밀번호 안내, 내용은 안 바뀜', '비밀번호가 맞지 않아요' in body(pg) and pg.locator('#rpw').count() == 1 and pg.locator('.fd').count() == 0)
+    pg.fill('#rpw', PW); pg.click('[data-ok]'); pg.wait_for_timeout(2000)
+    ok('맞는 비밀번호로 열림', '캡처 3장' in body(pg) and '폴더 3개' in body(pg), body(pg)[-200:])
+    pg.click('[data-ok]'); pg.wait_for_timeout(1500); pg.goto(URL); pg.wait_for_timeout(600)
+    pg.click('text=요리법'); pg.wait_for_timeout(300)
+    ok('잠근 백업 되살림: 캡처·메모·그림', pg.locator('.sh').count() == 3 and '김치찌개 메모' in pg.inner_text('main') and pg.evaluate("[...document.querySelectorAll('.sh img')].every(i=>i.naturalWidth>0)"))
+    ok('스크립트 오류 없음(3)', not errs, errs[:2]); ctx.close()
+    ctx = br.new_context(viewport={'width': 360, 'height': 740}); ctx.add_init_script(SNZ); pg = ctx.new_page(); pg.goto(URL); pg.wait_for_timeout(500)
+    pick('l_img.ssok'); pg.fill('#rpw', PW); pg.click('[data-ok]'); pg.wait_for_timeout(2000); pg.click('[data-ok]'); pg.wait_for_timeout(1500)
+    ok('바뀐 캡처만 빼고 알려 줌', '캡처 2장을 불러왔어요' in body(pg) and '1장은 망가져서' in body(pg), body(pg)[-200:]); ctx.close()
     br.close()
 print('\n'.join(R))
