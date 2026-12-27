@@ -200,7 +200,7 @@ function folderMenu(){const f=S.folders.find(x=>x.id===S.folder);if(!f)return;
   if(m==='pdf')return sharePdf(inFolder(f.id),f.name);
   if(m==='order')return orderSheet();
   if(m==='rename')nameSheet('폴더 이름 바꾸기',f.name,async n=>{f.name=n;if(!S.demo)await DB.put('folders',f);render();toast('이름을 바꿨어요')});
-  else{const n=inFolder(f.id).length;sheet(`<h3>'${esc(f.name)}' 폴더를 지울까요?</h3><p>${n?`안에 있는 캡처 ${n}장은 지워지지 않고 '정리 안 한 캡처'로 옮겨져요.`:'빈 폴더예요.'}</p><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1" style="background:#B42318">지우기</button></div>`,(s2,o2)=>s2.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;o2.close();if(!b.dataset.ok)return;
+  else{const n=inFolder(f.id).length;sheet(`<h3>'${esc(f.name)}' 폴더를 지울까요?</h3><p>${n?`안에 있는 캡처 ${n}장은 지워지지 않고 '정리 안 한 캡처'로 옮겨져요.`:'빈 폴더예요.'}</p><div class="row"><button type="button" class="go2" data-ok="1" style="color:color-mix(in srgb,#E5362A 58%,var(--tx))">지우기</button><button type="button" class="go" data-x="1">돌아가기</button></div>`,(s2,o2)=>s2.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;o2.close();if(!b.dataset.ok)return;
    for(const it of inFolder(f.id)){it.folderId=null;await saveItem(it)}S.folders=S.folders.filter(x=>x!==f);if(!S.demo)await DB.del('folders',f.id);S.view='home';render();toast('폴더를 지웠어요')}))}}))}
 
 /* ---------- 크게 보기 ---------- */
@@ -399,7 +399,7 @@ async function makeBackup(its,pw){if(busy)return;busy=true;bakLocked=!!pw;
 function bakDone(){try{localStorage.setItem('ssok_bak',String(Date.now()))}catch(e){}if(window.__bakMark)window.__bakMark();render();toast((bakLocked?'잠근 ':'')+'백업 파일을 저장했어요')}
 window.onBakSaved=r=>{if(r>0)bakDone();else if(r<0)toast('백업 파일을 저장하지 못했어요');else toast('백업을 취소했어요')};
 
-if(window.APP_INFO)APP_INFO.backup={save:()=>backupSheet(),open:()=>bakIn.click(),hasData:()=>!!(S.items.length||S.folders.length)}; // 버전 정보 창의 '내 기록 백업'
+if(window.APP_INFO)APP_INFO.backup={save:()=>backupSheet(),open:()=>bakIn.click(),hasData:()=>!S.demo&&!!(S.items.length||S.folders.length)}; // 버전 정보 창의 '내 기록 백업'
 const bakIn=document.createElement('input');bakIn.type='file';bakIn.accept='.ssok,application/octet-stream';bakIn.className='hide';document.body.appendChild(bakIn);
 bakIn.onchange=()=>{const f=bakIn.files[0];bakIn.value='';if(f)readBackup(f)};
 const ID=/^[a-z0-9]{1,30}$/,IMG=/^image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp)$/;
