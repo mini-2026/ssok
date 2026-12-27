@@ -206,6 +206,7 @@
   function bakClose() { if (bakHost) { try { bakHost.remove(); } catch (e) { /* 무시 */ } bakHost = null; } }
   function bakShow() {
     if (bakHost || !I.backup || !document.body) return;
+    if (layer) { setTimeout(bakShow, 4000); return; } // 정보 창이 열려 있으면 닫은 뒤에 보여 준다 (겹쳐 보임, 12/27)
     var d = bakDays();
     if (d >= 0 && d < BAK_OLD) return;
     if (Date.now() - bakNum(BAK_ID + ':snz') < BAK_HUSH * 864e5) return;
