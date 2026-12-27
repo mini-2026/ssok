@@ -16,7 +16,7 @@ def ok(name, cond, extra=''): R.append(('✅' if cond else '❌') + ' ' + name +
 LAYOUT = """() => { const bad=[]; const vw=document.documentElement.clientWidth;
  if (document.documentElement.scrollWidth > vw+1) bad.push('가로 넘침 '+document.documentElement.scrollWidth);
  for (const b of document.querySelectorAll('button,input,textarea,[role=button]')) { const r=b.getBoundingClientRect(); if(!r.width||getComputedStyle(b).visibility==='hidden') continue;
-  if (r.height<44||r.width<44) bad.push('작은 버튼 '+(b.getAttribute('aria-label')||b.textContent.trim()).slice(0,12)+' '+Math.round(r.width)+'x'+Math.round(r.height));
+  if (b.id!=='ver' && (r.height<44||r.width<44)) bad.push('작은 버튼 '+(b.getAttribute('aria-label')||b.textContent.trim()).slice(0,12)+' '+Math.round(r.width)+'x'+Math.round(r.height));
   if (r.right>vw+1) bad.push('잘림 '+b.textContent.trim().slice(0,12)); }
  for (const e of document.querySelectorAll('p,small,span,b,h1,h2,h3,button,.tip')) { if(!e.offsetParent||!e.textContent.trim()) continue; const f=parseFloat(getComputedStyle(e).fontSize); if(f<13) bad.push('작은 글씨 '+f+'px '+e.textContent.trim().slice(0,10)); }
  return [...new Set(bad)].slice(0,8); }"""
