@@ -204,19 +204,29 @@ function folderMenu(){const f=S.folders.find(x=>x.id===S.folder);if(!f)return;
    for(const it of inFolder(f.id)){it.folderId=null;await saveItem(it)}S.folders=S.folders.filter(x=>x!==f);if(!S.demo)await DB.del('folders',f.id);S.view='home';render();toast('폴더를 지웠어요')}))}}))}
 
 /* ---------- 크게 보기 ---------- */
+// 화면 켜 두기: 필요한 화면에서만 켜 두고, 10분 동안 안 만지면 원래대로 꺼지게 한다 (배터리)
+const keepScreen=(()=>{let want=false,act=false,lock=null,t=0;
+ const nat=on=>{try{const b=window.Bridge;if(b&&b.keepOn){b.keepOn(on);return true}}catch(e){/* 무시 */}return false};
+ async function set(on){if(on===act)return;act=on;if(nat(on))return;
+  try{if(on){if(!navigator.wakeLock)return;const l=await navigator.wakeLock.request('screen');if(act&&!lock)lock=l;else l.release()}
+   else if(lock){const l=lock;lock=null;await l.release()}}catch(e){/* 못 켜도 앱은 그대로 */}}
+ function arm(){clearTimeout(t);if(!want||document.hidden)return;set(true);t=setTimeout(()=>set(false),6e5)}
+ document.addEventListener('pointerdown',()=>{if(want)arm()},{passive:true,capture:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(t);set(false)}else arm()});
+ return on=>{on=!!on;if(on===want)return;want=on;if(on)arm();else{clearTimeout(t);set(false)}}})();
 let viewer=null;
 function openViewer(id){const it=S.items.find(x=>x.id===id);if(!it)return;
  const v=document.createElement('div');v.className='viewer';v.setAttribute('role','dialog');
  v.innerHTML=`<div class="top"><button type="button" class="ib" data-v="close" aria-label="닫기" style="color:#fff">${ic('x')}</button><span>${esc(fname(it.folderId))} · ${fmt.format(it.added)}</span><span style="width:48px"></span></div><div class="img"><img src="${src(it,'full')}" alt="캡처"></div>
  <div class="memo"><textarea rows="1" maxlength="200" placeholder="메모 남기기 (예: 다음 주에 만들기)" aria-label="메모">${esc(it.memo)}</textarea></div>
  <div class="bot"><button type="button" data-v="move">${ic('move')}폴더 옮기기</button><button type="button" data-v="share">${ic('share')}공유</button><button type="button" data-v="del">${ic('trash')}지우기</button></div>`;
- document.body.appendChild(v);viewer={v,it,m0:it.memo};if(!S.demo){it.seen=Date.now();saveItem(it)}const ta=v.querySelector('textarea');ta.oninput=()=>{clearTimeout(memoT);memoT=setTimeout(saveMemoNow,800)};
+ document.body.appendChild(v);viewer={v,it,m0:it.memo};keepScreen(true);if(!S.demo){it.seen=Date.now();saveItem(it)}const ta=v.querySelector('textarea');ta.oninput=()=>{clearTimeout(memoT);memoT=setTimeout(saveMemoNow,800)};
  v.addEventListener('click',e=>{const a=e.target.closest('[data-v]')?.dataset.v;if(!a)return;
   if(a==='close')closeViewer();
   else if(a==='move')folderPicker('어느 폴더로 옮길까요?',fid=>{closeViewer();moveItems([it.id],fid)});
   else if(a==='share')shareItems([it.id]);
   else if(a==='del'){closeViewer();delItems([it.id])}})}
-async function closeViewer(){if(!viewer)return;const{v,it,m0}=viewer;viewer=null;clearTimeout(memoT);const m=v.querySelector('textarea').value.trim();v.remove();
+async function closeViewer(){if(!viewer)return;const{v,it,m0}=viewer;viewer=null;keepScreen(false);clearTimeout(memoT);const m=v.querySelector('textarea').value.trim();v.remove();
  if(m!==it.memo){it.memo=m;await saveItem(it)}if(m!==m0){render();toast(m?'메모를 저장했어요':'메모를 지웠어요')}}
 // 메모는 쓰는 중에도 저장해요 (앱을 갑자기 닫아도 남게)
 let memoT;function saveMemoNow(){clearTimeout(memoT);if(!viewer)return;const{v,it}=viewer;const m=v.querySelector('textarea').value.trim();if(m!==it.memo){it.memo=m;saveItem(it)}}
