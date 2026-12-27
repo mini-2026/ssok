@@ -15,7 +15,7 @@
 
   function paint() {
     if (!el) return;
-    el.textContent = 'v' + I.version;
+    el.textContent = 'v' + String(I.version).split('.').slice(0, 2).join('.'); // 화면엔 앞 두 자리만, 전체 번호는 정보 창에
     el.classList.toggle('new', !!hasNew());
     el.setAttribute('aria-label', hasNew() ? '새 버전(v' + latest + ')이 나왔어요' : '버전 정보 v' + I.version);
     if (statusEl) statusEl.textContent = statusText();
