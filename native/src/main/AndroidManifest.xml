@@ -33,5 +33,7 @@
                 <data android:mimeType="image/*"/>
             </intent-filter>
         </activity>
+        <!-- 캡처·PDF 공유용: 공유 창에서 고른 앱만, 만들어 둔 파일만 읽을 수 있어요 -->
+        <provider android:name=".ShareProvider" android:authorities="${applicationId}.upd" android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>

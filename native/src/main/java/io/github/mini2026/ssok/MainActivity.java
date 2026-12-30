@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        io.execute(() -> { new File(new File(getCacheDir(), "upd"), "update.apk").delete(); wipe(new File(getCacheDir(), "out")); });
+        io.execute(() -> { new File(new File(getCacheDir(), "upd"), "update.apk").delete(); wipe(new File(getCacheDir(), "out")); if (b == null) bakAbort(); });
         web = new WebView(this);
         setContentView(web);
         WebSettings s = web.getSettings();
@@ -220,10 +220,10 @@ public class MainActivity extends Activity {
             if (pickCb != null) { pickCb.onReceiveValue(out); pickCb = null; }
         } else if (req == REQ_BAK) {
             final Uri dest = res == RESULT_OK && data != null ? data.getData() : null;
-            if (dest == null) { js("window.onBakSaved&&window.onBakSaved(0)"); return; }
+            if (dest == null) { bakAbort(); js("window.onBakSaved&&window.onBakSaved(0)"); return; } // 취소하면 임시 파일도 지워요
             io.execute(() -> {
                 boolean ok = false;
-                try (InputStream in = new FileInputStream(bakFile()); OutputStream o = getContentResolver().openOutputStream(dest, "w")) {
+                try (InputStream in = new FileInputStream(bakFile()); OutputStream o = getContentResolver().openOutputStream(dest, "wt")) {
                     byte[] buf = new byte[1 << 16]; int n;
                     while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
                     ok = true;
@@ -478,6 +478,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
         @JavascriptInterface public void updateInBrowser() { runOnUiThread(() -> openExternal("https://github.com/" + REPO + "/releases/latest/download/ssok.apk")); }
         @JavascriptInterface public void clearShared() { io.execute(() -> wipe(new File(getCacheDir(), "shared"))); }
+        // 다 읽은 파일만 지워요 (바로 뒤에 또 공유받은 파일은 남게)
+        @JavascriptInterface public void clearSharedFile(String n) {
+            if (n != null && n.matches("[A-Za-z0-9._-]{1,60}") && !n.startsWith(".")) io.execute(() -> new File(new File(getCacheDir(), "shared"), n).delete());
+        }
         @JavascriptInterface public void ocr(String id, String dataUrl) { if (id != null && dataUrl != null && dataUrl.length() < (40 << 20)) runOcr(id, dataUrl); }
         @JavascriptInterface public boolean canDelete() { return Build.VERSION.SDK_INT >= 30; }
         @JavascriptInterface public void deleteOriginals() { runOnUiThread(MainActivity.this::askDelete); }

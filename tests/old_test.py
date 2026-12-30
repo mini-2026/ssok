@@ -29,7 +29,8 @@ with sync_playwright() as p:
     ok('배너: 메모 없는 오래된 캡처만 셈', '90일 넘게 안 본 캡처 12장' in pg.inner_text('main'), pg.inner_text('main')[:120])
     lay(pg, '홈 배너 320px')
     pg.click('[data-a=oldNow]'); pg.wait_for_timeout(300)
-    ok('정리 창: 12장 모두 체크', pg.locator('.sheet .sh.sel').count() == 12 and '12장 지우기' in pg.inner_text('.sheet'))
+    ok('정리 창: 아무것도 안 고른 채 시작', pg.locator('.sheet .sh').count() == 12 and pg.locator('.sheet .sh.sel').count() == 0 and pg.is_disabled('.sheet [data-ok]'))
+    pg.click('.sheet [data-all]'); ok('모두 고르기', pg.locator('.sheet .sh.sel').count() == 12 and '12장 지우기' in pg.inner_text('.sheet'))
     ok('정리 창: 메모 있는 캡처 없음', pg.locator('.sheet [data-o=t12]').count() == 0)
     lay(pg, '정리 창 320px')
     pg.click('.sheet [data-o=t0]'); pg.click('.sheet [data-o=t1]')
@@ -42,7 +43,7 @@ with sync_playwright() as p:
     pg.click('[data-a=home]'); pg.wait_for_timeout(200)
     ok('남긴 2장은 다시 안 물음', '90일 넘게 안 본 캡처 10장' in pg.inner_text('main'), pg.inner_text('main')[:80])
     # 지우고 다시 열어도 지워진 채로
-    pg.click('[data-a=oldNow]'); pg.wait_for_timeout(200); pg.click('.sheet [data-ok]'); pg.wait_for_timeout(7000)
+    pg.click('[data-a=oldNow]'); pg.wait_for_timeout(200); pg.click('.sheet [data-all]'); pg.click('.sheet [data-ok]'); pg.wait_for_timeout(7000)
     pg.goto(URL); pg.wait_for_timeout(600)
     pg.click('[data-a=open]'); pg.wait_for_timeout(200)
     ok('다시 열어도 5장 남음', pg.locator('.sh').count() == 5, pg.locator('.sh').count())
