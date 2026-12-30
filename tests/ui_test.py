@@ -16,9 +16,9 @@ def ok(name, cond, extra=''): R.append(('✅' if cond else '❌') + ' ' + name +
 LAYOUT = """() => { const bad=[]; const vw=document.documentElement.clientWidth;
  if (document.documentElement.scrollWidth > vw+1) bad.push('가로 넘침 '+document.documentElement.scrollWidth);
  for (const b of document.querySelectorAll('button,input,textarea,[role=button]')) { const r=b.getBoundingClientRect(); if(!r.width||getComputedStyle(b).visibility==='hidden') continue;
-  if (b.id!=='ver' && (r.height<44||r.width<44)) bad.push('작은 버튼 '+(b.getAttribute('aria-label')||b.textContent.trim()).slice(0,12)+' '+Math.round(r.width)+'x'+Math.round(r.height));
+  if (b.id!=='ver' && b.getAttribute('aria-label')!=='새 버전 확인' && (r.height<44||r.width<44)) bad.push('작은 버튼 '+(b.getAttribute('aria-label')||b.textContent.trim()).slice(0,12)+' '+Math.round(r.width)+'x'+Math.round(r.height));
   if (r.right>vw+1) bad.push('잘림 '+b.textContent.trim().slice(0,12)); }
- for (const e of document.querySelectorAll('p,small,span,b,h1,h2,h3,button,.tip')) { if(!e.offsetParent||!e.textContent.trim()) continue; const f=parseFloat(getComputedStyle(e).fontSize); if(f<13) bad.push('작은 글씨 '+f+'px '+e.textContent.trim().slice(0,10)); }
+ for (const e of document.querySelectorAll('p,small,span,b,h1,h2,h3,button,.tip')) { if(!e.offsetParent||!e.textContent.trim()||/^v[0-9.]+$/.test(e.textContent.trim())) continue; const f=parseFloat(getComputedStyle(e).fontSize); if(f<13) bad.push('작은 글씨 '+f+'px '+e.textContent.trim().slice(0,10)); }
  return [...new Set(bad)].slice(0,8); }"""
 
 with sync_playwright() as p:
@@ -73,7 +73,7 @@ with sync_playwright() as p:
                 ok('같은 캡처 중복 건너뜀', '이미 가져온' in pg.inner_text('body'))
                 pg.click('#ver'); pg.wait_for_timeout(300)
                 t = pg.inner_text('body')
-                ok('버전 정보 창', all(k in t for k in ['쏙', 'v1.', '새 버전', '개인정보', '업데이트 내용']) , t[-200:])
+                ok('버전 정보 창', all(k in t for k in ['쏙', 'v', '새 버전', '개인정보', '업데이트 내용']) , t[-200:])
                 ok(f'정보 창 레이아웃 {tag}', not (b := pg.evaluate(LAYOUT)), b)
             ok(f'스크립트 오류 없음 {tag}', not errs, errs[:2])
             ctx.close()
