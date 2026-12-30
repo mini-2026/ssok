@@ -10,6 +10,7 @@
   set:(k,x)=>{if(k==='theme'&&['auto','light','dark'].includes(x))v.theme=x;else if(k==='size'&&[1,1.15,1.3].includes(+x))v.size=+x;else return;apply();try{localStorage.setItem(VK,JSON.stringify(v))}catch(e){}}};
  apply();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',apply)}catch(e){}}
 const I={
+ next:'<path d="M9 18l6-6-6-6"/>',zoom:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"/>',txt:'<path d="M5 7V4h14v3M12 4v16M9 20h6"/>',
  back:'<path d="M15 18l-6-6 6-6"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',check:'<path d="M5 12l5 5 9-10"/>',
  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',move:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/>',
  share:'<path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -33,7 +34,8 @@ const WORDS={'요리법':['레시피','재료','큰술','작은술','티스푼',
  '여행':['호텔','숙소','항공','공항','여행','체크인','관광','맛집','코스','일정','예약','투어','입장'],
  '공부':['문제','정답','해설','공부','시험','단어','강의','요약','개념','공식','학습'],
  '건강':['운동','스트레칭','칼로리','건강','병원','증상','영양','수면','다이어트','혈압']};
-const fmt=new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric'});
+const fmt=new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric'}),fmtY=new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'long',day:'numeric'});
+const dayOf=t=>(new Date(t).getFullYear()===new Date().getFullYear()?fmt:fmtY).format(t);
 const APP=!!(window.Bridge&&Bridge.isApp&&Bridge.isApp());
 const canOcr=APP&&typeof Bridge.ocr==='function';
 
@@ -44,7 +46,7 @@ const DB={db:null,tried:false,mem:{folders:[],items:[]},
  async put(s,v){if(!this.db){const a=this.mem[s],i=a.findIndex(x=>x.id===v.id);i<0?a.push(v):a[i]=v;return true}return new Promise(ok=>{try{const t=this.db.transaction(s,'readwrite');t.objectStore(s).put(v);t.oncomplete=()=>ok(true);t.onerror=t.onabort=()=>ok(false)}catch(e){ok(false)}})},
  async del(s,id){if(!this.db){this.mem[s]=this.mem[s].filter(x=>x.id!==id);return}return new Promise(ok=>{try{const t=this.db.transaction(s,'readwrite');t.objectStore(s).delete(id);t.oncomplete=ok;t.onerror=ok}catch(e){ok()}})}};
 
-const S={folders:[],items:[],view:'home',folder:null,q:'',sel:null,demo:false,real:null,homeY:0};
+const S={folders:[],items:[],trash:[],view:'home',folder:null,q:'',sel:null,demo:false,real:null,homeY:0};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const urls=new Map();
 const src=(it,k)=>{if(typeof it[k]==='string')return it[k];const key=it.id+k;if(!urls.has(key))urls.set(key,URL.createObjectURL(it[k]));return urls.get(key)};
@@ -71,7 +73,7 @@ function render(){
   const its=inFolder(S.folder),isInbox=S.folder===null;
   hd.innerHTML=S.sel?selHead(its)
    :`<button type="button" class="ib" data-a="home" aria-label="뒤로">${ic('back')}</button><h1>${esc(fname(S.folder))}</h1>${its.length?`<button type="button" class="ib" data-a="selOn" aria-label="여러 장 고르기">${ic('sel')}</button>`:''}${isInbox?'':`<button type="button" class="ib" data-a="fmenu" aria-label="폴더 메뉴">${ic('more')}</button>`}`;
-  mn.innerHTML=demoBar+(its.length?`<div class="shots">${its.map(shot).join('')}</div>`:`<div class="empty">${epic(isInbox?'done':'hello')}<h2>${isInbox?'모두 정리했어요':'아직 캡처가 없어요'}</h2><p>${isInbox?'새 캡처를 가져오면 여기에 모여요':'캡처를 가져올 때 이 폴더를 고르면 돼요'}</p>${isInbox?'':`<button type="button" class="go" data-a="import">캡처 가져오기</button>`}</div>`);
+  mn.innerHTML=demoBar+(its.length?`${isInbox&&!S.sel?`<button type="button" class="go tri" data-a="tri">${ic('move')}한 장씩 정리</button>`:''}<div class="shots">${its.map(shot).join('')}</div>`:`<div class="empty">${epic(isInbox?'done':'hello')}<h2>${isInbox?'모두 정리했어요':'아직 캡처가 없어요'}</h2><p>${isInbox?'새 캡처를 가져오면 여기에 모여요':'캡처를 가져올 때 이 폴더를 고르면 돼요'}</p>${isInbox?'':`<button type="button" class="go" data-a="import">캡처 가져오기</button>`}</div>`);
  } else {
   const res=found();
   if(S.sel)hd.innerHTML=selHead(res);
@@ -94,7 +96,7 @@ const selHead=its=>`<button type="button" class="ib" data-a="selOff" aria-label=
 const shot=i=>`<button type="button" class="sh ${S.sel&&S.sel.has(i.id)?'sel':''}" data-a="shot" data-id="${esc(i.id)}" ${S.sel?`aria-pressed="${S.sel.has(i.id)}"`:''} aria-label="${fmt.format(i.added)} 캡처${i.memo?' '+esc(i.memo):''}"><img src="${src(i,'thumb')}" alt="" loading="lazy">${S.demo?'<span class="tag">예시</span>':''}${S.sel?`<span class="ck">${ic('check')}</span>`:''}${i.memo?`<span class="mm">${esc(i.memo)}</span>`:''}</button>`;
 function renderSelBar(){let b=document.getElementById('selbar');if(!S.sel){if(b)b.remove();return}
  if(!b){b=document.createElement('div');b.id='selbar';b.className='selbar';document.body.appendChild(b)}
- const d=S.sel.size?'':'disabled';b.innerHTML=`<button type="button" ${d} data-a="moveSel">${ic('move')}폴더 옮기기</button><button type="button" ${d} data-a="shareSel">${ic('share')}공유</button><button type="button" ${d} data-a="pdfSel">${ic('pdf')}PDF로 공유</button><button type="button" ${d} data-a="delSel">${ic('trash')}지우기</button>`}
+ const d=S.sel.size?'':'disabled';b.innerHTML=`<button type="button" ${d} data-a="moveSel">${ic('move')}옮기기</button><button type="button" ${d} data-a="shareSel">${ic('share')}공유</button><button type="button" ${d} data-a="pdfSel">${ic('pdf')}PDF로 공유</button><button type="button" ${d} data-a="delSel">${ic('trash')}지우기</button>`}
 
 /* ---------- 바텀시트 ---------- */
 let viewer=null;const stack=[];
@@ -104,7 +106,7 @@ function sheet(html,onMount){const dim=document.createElement('div');dim.classNa
  const o={sh,dim,close(){dim.remove();const i=stack.indexOf(o);if(i>=0)stack.splice(i,1);lockBack();if(from&&from.isConnected&&!stack.length)try{from.focus({preventScroll:true})}catch(e){}o.onClose&&o.onClose()}};
  dim.addEventListener('click',e=>{if(e.target===dim)o.close()});sh.querySelector('.shx').onclick=()=>o.close();stack.push(o);lockBack();onMount&&onMount(sh,o);return o}
 function folderPicker(title,cb,opt={}){const nw='<button type="button" class="chip" data-new="1">+ 새 폴더</button>';
- return sheet(`<h3>${esc(title)}</h3><div class="chips">${S.folders.length>8?nw:''}${S.folders.map(f=>`<button type="button" class="chip" data-f="${esc(f.id)}">${esc(f.name)}</button>`).join('')}${S.folders.length>8?'':nw}</div>
+ return sheet(`<h3>${esc(title)}</h3><div class="chips">${S.folders.length>8?nw:''}${S.folders.map(f=>`<button type="button" class="chip" data-f="${esc(f.id)}">${esc(f.name)}</button>`).join('')}${S.folders.length>8?'':nw}${opt.none?'<button type="button" class="chip" data-f="">폴더에서 빼기</button>':''}</div>
  ${opt.later?`<div class="row stick"><button type="button" class="go2" data-f="">나중에 정리하기</button></div>`:''}${opt.note?`<div class="tip">${esc(opt.note)}</div>`:''}`,(sh,o)=>{
   sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;
    if(b.dataset.new){nameSheet('새 폴더 만들기','',async n=>{const f=await addFolder(n);o.done=true;o.close();cb(f.id)});return}
@@ -204,12 +206,23 @@ window.onOcr=async(id,text)=>{ocrBusy=null;const it=S.items.find(x=>x.id===id);
 
 async function moveItems(ids,fid){const moved=[];let no=0;for(const id of ids){const it=S.items.find(x=>x.id===id);if(it&&it.folderId!==fid){const old=it.folderId;it.folderId=fid;if(await saveItem(it))moved.push([it,old]);else{it.folderId=old;no++}}}
  S.sel=null;render();if(no){toast(`저장 공간이 부족해서 ${no}장은 옮기지 못했어요`);return}if(moved.length)toast(`${ro(fname(fid))} ${moved.length}장 옮겼어요`,'되돌리기',async()=>{for(const[it,old]of moved){it.folderId=old;await saveItem(it)}render()});else toast('이미 이 폴더에 있어요')}
-let delTimer=null,delGone=[];
-function delMark(ids){try{if(ids&&ids.length)localStorage.setItem('ssok_del',JSON.stringify(ids));else localStorage.removeItem('ssok_del')}catch(e){}}
-async function flushDel(){clearTimeout(delTimer);const g=delGone;delGone=[];if(S.demo)return;for(const x of g){await DB.del('items',x.id);freeUrls(x)}delMark(null)}
-async function delItems(ids){await flushDel();const gone=S.items.filter(i=>ids.includes(i.id));S.items=S.items.filter(i=>!ids.includes(i.id));S.sel=null;render();delGone=gone;if(!S.demo)delMark(gone.map(i=>i.id));
- toast(`캡처 ${gone.length}장을 지웠어요`,'되돌리기',()=>{clearTimeout(delTimer);const back=delGone;S.items.push(...back);delGone=[];delMark(null);render();back.forEach(saveItem)});
- delTimer=setTimeout(flushDel,6200)}
+// 휴지통: 지운 캡처는 30일 동안 두었다가 저절로 지워요. 백업에는 넣지 않아요
+const TRASH_D=30;
+async function purge(l){for(const x of l){await DB.del('items',x.id);freeUrls(x)}const g=new Set(l);S.trash=S.trash.filter(x=>!g.has(x))}
+async function untrash(l){let no=0;for(const it of l){const d=it.del;delete it.del;if(it.folderId&&!S.folders.some(f=>f.id===it.folderId))it.folderId=null;if(!await saveItem(it)){it.del=d;no++;continue}S.trash=S.trash.filter(x=>x!==it);if(!S.items.includes(it))S.items.push(it)}render();return no}
+async function delItems(ids){const gone=S.items.filter(i=>ids.includes(i.id));S.items=S.items.filter(i=>!ids.includes(i.id));S.sel=null;render();
+ if(!S.demo)for(const it of gone){it.del=Date.now();S.trash.push(it);if(!await saveItem(it))await DB.del('items',it.id)} // 휴지통에 둘 자리도 없으면 바로 지워요
+ toast(`캡처 ${gone.length}장을 지웠어요`,'되돌리기',async()=>{if(S.demo){S.items.push(...gone);render();return}if(await untrash(gone))toast('저장 공간이 부족해서 일부를 되돌리지 못했어요')})}
+function trashSheet(){if(S.demo){toast('예시를 닫은 뒤에 볼 수 있어요');return}
+ const its=S.trash.slice().sort((a,b)=>b.del-a.del);if(!its.length){sheet(`<h3>휴지통이 비어 있어요</h3><p>지운 캡처는 ${TRASH_D}일 동안 여기에 있다가 저절로 지워져요.</p><div class="row"><button type="button" class="go" data-x="1">알겠어요</button></div>`,(sh,o)=>sh.addEventListener('click',e=>{if(e.target.closest('[data-x]'))o.close()}));return}
+ const sel=new Set(),left=i=>Math.max(1,TRASH_D-Math.floor((Date.now()-i.del)/864e5));
+ sheet(`<h3>휴지통 ${its.length}장</h3><p>지운 지 ${TRASH_D}일이 지나면 저절로 지워져요. 되살리거나 지울 캡처를 골라 주세요.</p><button type="button" class="go2" data-all="1" style="margin-bottom:8px">모두 고르기</button><div class="shots">${its.map(i=>`<button type="button" class="sh" aria-pressed="false" data-o="${esc(i.id)}" aria-label="${left(i)}일 남은 캡처${i.memo?' '+esc(i.memo):''}"><img src="${src(i,'thumb')}" alt="" loading="lazy"><span class="ck">${ic('check')}</span><span class="mm">D-${left(i)}</span></button>`).join('')}</div><div class="row stick"><button type="button" class="go2" data-k="1" style="color:color-mix(in srgb,#E5362A 58%,var(--tx))">완전히 지우기</button><button type="button" class="go" data-ok="1">되살리기</button></div>`,
+ (sh,o)=>{const upd=()=>{sh.querySelectorAll('[data-ok],[data-k]').forEach(b=>{b.disabled=!sel.size;b.style.opacity=sel.size?'':'.4'});sh.querySelector('[data-all]').textContent=sel.size===its.length?'모두 풀기':'모두 고르기';sh.querySelectorAll('[data-o]').forEach(b=>{const on=sel.has(b.dataset.o);b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on)})};upd();
+  sh.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;const l=its.filter(i=>sel.has(i.id));
+   if(b.dataset.o){const id=b.dataset.o;sel.has(id)?sel.delete(id):sel.add(id);upd();return}
+   if(b.dataset.all){const all=sel.size===its.length;sel.clear();if(!all)its.forEach(i=>sel.add(i.id));upd();return}
+   if(b.dataset.ok){o.close();const no=await untrash(l);toast(no?`저장 공간이 부족해서 ${no}장은 되살리지 못했어요`:`캡처 ${l.length}장을 되살렸어요`);return}
+   if(b.dataset.k)sheet(`<h3>${l.length}장을 완전히 지울까요?</h3><p>다시 되살릴 수 없어요.</p><div class="row"><button type="button" class="go2" data-y="1" style="color:color-mix(in srgb,#E5362A 58%,var(--tx))">완전히 지우기</button><button type="button" class="go" data-x="1">돌아가기</button></div>`,(s2,o2)=>s2.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;o2.close();if(!b.dataset.y)return;o.close();await purge(l);toast(`캡처 ${l.length}장을 완전히 지웠어요`)}))})})}
 const blobToData=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
 async function shareItems(ids){const its=S.items.filter(i=>ids.includes(i.id)&&i.full instanceof Blob);
  if(!its.length){toast(S.demo?'예시는 공유할 수 없어요':'공유할 캡처가 없어요');return}
@@ -240,19 +253,51 @@ const keepScreen=(()=>{let want=false,act=false,lock=null,t=0;
  document.addEventListener('pointerdown',()=>{if(want)arm()},{passive:true,capture:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(t);set(false)}else arm()});
  return on=>{on=!!on;if(on===want)return;want=on;if(on)arm();else{clearTimeout(t);set(false)}}})();
-function openViewer(id){const from=document.activeElement;const it=S.items.find(x=>x.id===id);if(!it)return;
- const v=document.createElement('div');v.className='viewer';v.setAttribute('role','dialog');
- v.innerHTML=`<div class="top"><button type="button" class="ib" data-v="close" aria-label="닫기" style="color:#fff">${ic('x')}</button><span>${esc(fname(it.folderId))} · ${fmt.format(it.added)}</span><span style="width:48px"></span></div><div class="img"><img src="${src(it,'full')}" alt="캡처"></div>
- <div class="memo"><textarea rows="1" maxlength="200" placeholder="메모 남기기 (예: 다음 주에 만들기)" aria-label="메모">${esc(it.memo)}</textarea></div>
- <div class="bot"><button type="button" data-v="move">${ic('move')}폴더 옮기기</button><button type="button" data-v="share">${ic('share')}공유</button><button type="button" data-v="del">${ic('trash')}지우기</button></div>`;
- document.body.appendChild(v);viewer={v,it,m0:it.memo,from};v.setAttribute('aria-modal','true');v.setAttribute('aria-label','캡처 크게 보기');lockBack();keepScreen(true);if(!S.demo){it.seen=Date.now();saveItem(it)}const ta=v.querySelector('textarea');ta.oninput=()=>{clearTimeout(memoT);memoT=setTimeout(saveMemoNow,800)};
- v.addEventListener('click',e=>{const a=e.target.closest('[data-v]')?.dataset.v;if(!a)return;
-  if(a==='close')closeViewer();
-  else if(a==='move')folderPicker('어느 폴더로 옮길까요?',async fid=>{await closeViewer(true);moveItems([it.id],fid)});
-  else if(a==='share')shareItems([it.id]);
-  else if(a==='del')closeViewer(true).then(()=>delItems([it.id]))})}
+// ids: 옆으로 넘길 캡처 순서, tri: 한 장씩 정리
+function openViewer(id,ids,tri,from=document.activeElement){const it=S.items.find(x=>x.id===id);if(!it)return;ids=(ids||[id]).filter(x=>S.items.some(i=>i.id===x));
+ const n=ids.indexOf(id),v=document.createElement('div');v.className='viewer'+(tri?' tri':'');v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label',tri?'한 장씩 정리':'캡처 크게 보기');
+ const best=tri?suggest(it.text):null,fs=best?[...S.folders].sort((a,b)=>(b.id===best)-(a.id===best)):S.folders;
+ v.innerHTML=`<div class="top"><button type="button" class="ib" data-v="close" aria-label="닫기">${ic('x')}</button><span class="ti"><b>${esc(fname(it.folderId))}</b><small>${ids.length>1?`${n+1}/${ids.length} · `:''}${dayOf(it.added)}</small></span><button type="button" class="ib" data-v="zoom" aria-label="확대">${ic('zoom')}</button></div>
+ <div class="mid"><div class="img"><img src="${src(it,'full')}" alt="캡처"></div>${n>0?`<button type="button" class="nav pv" data-v="prev" aria-label="앞 캡처">${ic('back')}</button>`:''}${n<ids.length-1?`<button type="button" class="nav nx" data-v="next" aria-label="다음 캡처">${ic('next')}</button>`:''}</div>
+ <div class="memo"><textarea rows="1" maxlength="200" placeholder="메모 남기기" aria-label="메모">${esc(it.memo)}</textarea></div>
+ ${tri?`<div class="tris">${fs.map(f=>`<button type="button" class="chip ${f.id===best?'rec':''}" data-v="to" data-id="${esc(f.id)}">${esc(f.name)}</button>`).join('')}<button type="button" class="chip" data-v="tonew">+ 새 폴더</button></div>`:''}
+ <div class="bot">${tri?'':`<button type="button" data-v="move">${ic('move')}옮기기</button><button type="button" data-v="share">${ic('share')}공유</button>`}${(it.text||'').trim()?`<button type="button" data-v="text">${ic('txt')}글자</button>`:''}<button type="button" data-v="del">${ic('trash')}지우기</button>${tri?`<button type="button" data-v="skip">${ic('next')}건너뛰기</button>`:''}</div>`;
+ document.body.appendChild(v);viewer={v,it,m0:it.memo,from,ids,tri};document.body.classList.add('has-view');lockBack();keepScreen(true);if(!S.demo){it.seen=Date.now();saveItem(it)}const ta=v.querySelector('textarea');ta.oninput=()=>{clearTimeout(memoT);memoT=setTimeout(saveMemoNow,800)};
+ const go=async d=>{if(!viewer||viewer.v!==v)return;const to=ids[n+d];if(!to)return;await closeViewer(true);openViewer(to,ids,tri,from)};viewer.go=go;
+ // 한 장씩 정리: 아직 폴더가 없는 다음 캡처로 (끝까지 갔으면 닫기)
+ const nextTri=async act=>{if(!viewer||viewer.v!==v)return;await closeViewer(true);if(act)await act();const to=ids.slice(n+1).find(x=>S.items.some(i=>i.id===x&&!i.folderId));if(to)openViewer(to,ids,true,from);else{S.homeY=0;if(!inFolder(null).length)goHome();if(!act)toast('마지막 캡처까지 봤어요')}};
+ const z=zoomer(v,go);
+ v.addEventListener('click',e=>{const b=e.target.closest('[data-v]'),a=b?.dataset.v;if(!a)return;
+  if(a==='close')closeViewer();else if(a==='zoom')z();else if(a==='prev')go(-1);else if(a==='next')go(1);
+  else if(a==='move')folderPicker('어느 폴더로 옮길까요?',async fid=>{await closeViewer(true);moveItems([it.id],fid)},{none:!!it.folderId});
+  else if(a==='share')shareItems([it.id]);else if(a==='text')textSheet(it.text);
+  else if(a==='to')nextTri(()=>moveItems([it.id],b.dataset.id));
+  else if(a==='tonew')nameSheet('새 폴더 만들기','',async n=>{const f=await addFolder(n);nextTri(()=>moveItems([it.id],f.id))});
+  else if(a==='skip')nextTri();
+  else if(a==='del')tri?nextTri(()=>delItems([it.id])):closeViewer(true).then(()=>delItems([it.id]))})}
+/* 확대: 두 손가락·두 번 누르기·확대 버튼. 안 키운 상태에서 옆으로 밀면 다음 캡처 */
+function zoomer(v,go){const box=v.querySelector('.img'),im=box.firstElementChild,btn=v.querySelector('[data-v=zoom]');let z=1,w0=0,pin=null,st=null,tap=0,tx=0,ty=0;
+ const set=(nz,cx,cy)=>{nz=Math.min(6,Math.max(1,nz));if(z===1)w0=im.offsetWidth;if(!w0)return;const r=im.getBoundingClientRect(),b=box.getBoundingClientRect(),k=b.width/box.offsetWidth||1;
+  if(cx==null){cx=b.left+b.width/2;cy=b.top+b.height/2}const fx=(cx-r.left)/r.width,fy=(cy-r.top)/r.height;
+  z=nz;im.style.maxWidth=z>1?'none':'';im.style.width=z>1?w0*z+'px':'';v.classList.toggle('zoomed',z>1);btn.setAttribute('aria-label',z>1?'원래 크기로':'확대');
+  if(z>1){const q=im.getBoundingClientRect();box.scrollLeft+=(q.left+fx*q.width-cx)/k;box.scrollTop+=(q.top+fy*q.height-cy)/k}};
+ const two=t=>({d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});
+ box.addEventListener('touchstart',e=>{if(e.touches.length===2){pin={...two(e.touches),z};st=null}else if(e.touches.length===1)st={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}},{passive:true});
+ box.addEventListener('touchmove',e=>{if(pin&&e.touches.length===2){e.preventDefault();const p=two(e.touches);if(pin.d>0)set(pin.z*p.d/pin.d,p.x,p.y)}},{passive:false});
+ box.addEventListener('touchend',e=>{if(pin){if(!e.touches.length){pin=null;if(z<1.05)set(1)}st=null;return}if(!st)return;const c=e.changedTouches[0],dx=c.clientX-st.x,dy=c.clientY-st.y,t=Date.now();
+  if(z===1&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){st=null;go(dx<0?1:-1);return}
+  if(Math.abs(dx)<10&&Math.abs(dy)<10&&t-st.t<300){if(t-tap<320&&Math.hypot(c.clientX-tx,c.clientY-ty)<30){tap=0;e.preventDefault();set(z>1?1:2.5,c.clientX,c.clientY)}else{tap=t;tx=c.clientX;ty=c.clientY}}st=null},{passive:false});
+ box.addEventListener('touchcancel',()=>{pin=st=null});
+ return()=>set(z>1?1:2.5)}
+/* 캡처 속 글자: 골라서 복사하거나 모두 복사, 주소는 바로 열기 */
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}
+ try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';(stack.length?stack[stack.length-1].sh:document.body).appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}}
+function textSheet(t){const links=[...new Set((t.match(/(?:https?:\/\/|www\.)[^\s<>"'()\[\]{}]+/gi)||[]).map(u=>u.replace(/[.,;:!?…]+$/,'')))].map(u=>'https://'+u.replace(/^https?:\/\//i,'')).filter(u=>{try{return new URL(u).hostname.includes('.')}catch(e){return false}}).slice(0,5);
+ sheet(`<h3>캡처 속 글자</h3><p>길게 눌러 필요한 만큼만 복사할 수도 있어요. 잘못 읽은 글자가 있을 수 있어요.</p><div class="ocr">${esc(t.trim())}</div>${links.map((u,i)=>`<button type="button" class="go2 lk" data-l="${i}">열기 · ${esc(u.slice(8))}</button>`).join('')}<div class="row stick"><button type="button" class="go" data-c="1">모두 복사</button></div>`,(sh,o)=>sh.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.l){const u=links[+b.dataset.l];if(APP&&Bridge.openUrl)Bridge.openUrl(u);else open(u,'_blank','noopener,noreferrer')}
+  else if(b.dataset.c){const ok=await copyText(t.trim());if(ok)o.close();toast(ok?'글자를 복사했어요':'복사하지 못했어요. 글자를 길게 눌러 복사해 주세요')}}))}
 // quiet: 바로 뒤에 옮기기·지우기 안내가 뜰 때 (메모 안내가 '되돌리기'를 덮지 않게)
-async function closeViewer(quiet){if(!viewer)return;const{v,it,m0,from}=viewer;viewer=null;keepScreen(false);clearTimeout(memoT);const m=v.querySelector('textarea').value.trim();v.remove();lockBack();
+async function closeViewer(quiet){if(!viewer)return;const{v,it,m0,from}=viewer;viewer=null;keepScreen(false);clearTimeout(memoT);const m=v.querySelector('textarea').value.trim();v.remove();document.body.classList.remove('has-view');lockBack();
  let ok=!memoBad;memoBad=false;if(m!==it.memo||!ok){it.memo=m;ok=await saveItem(it)}
  if(m!==m0)render();else if(from&&from.isConnected)try{from.focus({preventScroll:true})}catch(e){}
  if(!ok)toast('저장 공간이 부족해서 메모를 저장하지 못했어요');
@@ -263,14 +308,14 @@ let memoT,memoBad=false;function saveMemoNow(){clearTimeout(memoT);if(!viewer)re
 /* ---------- 예시 (저장하지 않아요) ---------- */
 function demoImg(title,lines,color){const l=lines.map((t,i)=>`<rect x="40" y="${360+i*90}" width="${520-(i%3)*90}" height="34" rx="8" fill="#E7E9EE"/><text x="52" y="${384+i*90}" font-size="24" fill="#555">${t}</text>`).join('');
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 1067"><rect width="600" height="1067" fill="#fff"/><rect width="600" height="300" fill="${color}"/><text x="40" y="250" font-size="44" font-weight="700" fill="#fff">${title}</text>${l}<text x="300" y="1030" font-size="26" text-anchor="middle" fill="#B0B4BB">예시 이미지</text></svg>`)}
-async function demoOn(){if(busy){toast('백업을 불러온 뒤에 볼 수 있어요');return}await flushDel();S.real={folders:S.folders,items:S.items};S.demo=true;
+async function demoOn(){if(busy){toast('백업을 불러온 뒤에 볼 수 있어요');return}S.real={folders:S.folders,items:S.items};S.demo=true;
  const fs=[['요리법','#B54E26'],['쇼핑','#4A7BD0'],['육아팁','#3E9C74']].map(([n,c],i)=>({id:'d'+i,name:n,color:c,created:0}));
  const mk=(f,t,lines,c,memo,ago)=>{const u=demoImg(t,lines,c);return{id:uid(),folderId:f,thumb:u,full:u,memo,added:Date.now()-ago*36e5,text:[t,...lines].join(' ')}};
  S.folders=fs;S.items=[mk('d0','김치찌개 황금레시피',['재료 2인분','돼지고기 200g','묵은지 1/4포기'],'#B54E26','다음 주말에 만들기',1),mk('d0','에어프라이어 감자',['감자 3개','180도 15분'],'#C9653F','',30),mk('d0','10분 계란말이',['계란 4개','대파 조금'],'#E07A55','',60),
   mk('d1','겨울 패딩 할인',['정가 159,000원','쿠폰 적용가'],'#4A7BD0','사이즈 M',5),mk('d1','장바구니',['기저귀 3팩','물티슈'],'#3D6CC0','',80),
   mk('d2','수면 루틴 만들기',['저녁 8시 목욕','조명 낮추기'],'#3E9C74','꼭 해 보기',10),mk('d2','이유식 2단계',['쌀죽 + 소고기'],'#2F8A63','',90),mk(null,'오늘의 뉴스',['헤드라인','요약'],'#777','',2)];
  S.view='home';S.sel=null;render()}
-function demoOff(){if(!S.demo)return;document.querySelector('.toast')?.remove();clearTimeout(delTimer);delGone=[];S.folders=S.real.folders;S.items=S.real.items;S.real=null;S.demo=false;S.view='home';S.sel=null;render()}
+function demoOff(){if(!S.demo)return;document.querySelector('.toast')?.remove();S.folders=S.real.folders;S.items=S.real.items;S.real=null;S.demo=false;S.view='home';S.sel=null;render()}
 
 /* ---------- 공유하기로 받은 캡처 ---------- */
 // 안드로이드 앱: 네이티브가 캐시에 둔 파일 목록을 알려 줘요
@@ -405,20 +450,20 @@ function oldSheet(){if(S.demo){toast('예시를 닫은 뒤에 정리해 주세�
    if(b.dataset.x){o.close();return}
    if(b.dataset.ok&&sel.size){const keep=its.filter(i=>!sel.has(i.id));keep.forEach(i=>{i.seen=Date.now();saveItem(i)});o.close();delItems([...sel])}})})}
 function homeMenu(){const l=lastBak();
- sheet(`<h3>메뉴</h3><div class="menu"><button type="button" class="go2" data-m="bak">${ic('save')}<span>백업 파일로 저장<small>${l?`마지막 백업 ${fmt.format(l)}`:'아직 백업한 적이 없어요'}</small></span></button><button type="button" class="go2" data-m="res">${ic('load')}<span>백업 불러오기<small>지금 있는 캡처는 그대로 두고 더해요</small></span></button><button type="button" class="go2" data-m="old">${ic('trash')}<span>오래된 캡처 지우기<small>${OLD_D}일 넘게 안 본 캡처를 모아 보고 지워요</small></span></button>${S.folders.length>1?`<button type="button" class="go2" data-m="order">${ic('up')}폴더 순서 바꾸기</button>`:''}</div>`,(sh,o)=>sh.addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.m;if(!m)return;o.close();
-  if(m==='bak')backupSheet();else if(m==='res')bakIn.click();else if(m==='order')orderSheet();else if(m==='old')oldSheet()}))}
+ sheet(`<h3>메뉴</h3><div class="menu"><button type="button" class="go2" data-m="bak">${ic('save')}<span>백업 파일로 저장<small>${l?`마지막 백업 ${fmt.format(l)}`:'아직 백업한 적이 없어요'}</small></span></button><button type="button" class="go2" data-m="res">${ic('load')}<span>백업 불러오기<small>지금 있는 캡처는 그대로 두고 더해요</small></span></button><button type="button" class="go2" data-m="old">${ic('trash')}<span>오래된 캡처 지우기<small>${OLD_D}일 넘게 안 본 캡처를 모아 보고 지워요</small></span></button><button type="button" class="go2" data-m="trash">${ic('load')}<span>휴지통<small>${S.trash.length?`${S.trash.length}장 · ${mb(S.trash.reduce((n,i)=>n+(i.full&&i.full.size||0),0))}`:`지운 캡처를 ${TRASH_D}일 동안 보관해요`}</small></span></button>${S.folders.length>1?`<button type="button" class="go2" data-m="order">${ic('up')}폴더 순서 바꾸기</button>`:''}</div>`,(sh,o)=>sh.addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.m;if(!m)return;o.close();
+  if(m==='bak')backupSheet();else if(m==='res')bakIn.click();else if(m==='order')orderSheet();else if(m==='old')oldSheet();else if(m==='trash')trashSheet()}))}
 function backupSheet(){if(S.demo){toast('예시를 닫은 뒤에 백업해 주세요');return}
  const its=S.items.filter(i=>i.full instanceof Blob);if(!its.length&&!S.folders.length){toast('아직 백업할 캡처가 없어요');return}
  const size=its.reduce((n,i)=>n+i.full.size+(i.thumb instanceof Blob?i.thumb.size:0)+56,0); // 56: 잠글 때 한 장마다 늘어나는 크기
  if(size>BAK_MAX){toast(`캡처가 너무 많아요 (${mb(size)}). 백업은 ${mb(BAK_MAX)}까지 돼요. 안 쓰는 캡처를 지운 뒤 다시 해 주세요`);return}
  const canLock=LOCK.ok();
- sheet(`<h3>백업 파일로 저장</h3><p>캡처 ${its.length}장 · 폴더 ${S.folders.length}개 · 메모를 파일 한 개(약 ${mb(size)})로 저장해요.</p>${canLock?`<div class="tip">🔒 캡처와 메모가 들어 있어서 비밀번호로 잠가 두면 안전해요. 비밀번호를 잊으면 열 수 없어요.</div><input type="password" id="bpw" style="margin:10px 0 0" maxlength="40" autocomplete="new-password" placeholder="${PW_HINT}" aria-label="${PW_HINT}" enterkeyhint="done"><div class="tip hide" id="berr" role="alert"></div>`:''}<div class="tip">휴대폰을 바꾸거나 앱을 지운 뒤에 '백업 불러오기'로 그대로 옮길 수 있어요. 드라이브 같은 다른 곳에 옮겨 두면 더 안전해요.</div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">저장하기</button></div>`,
-  (sh,o)=>sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;
+ sheet(`<h3>백업 파일로 저장</h3><p>캡처 ${its.length}장 · 폴더 ${S.folders.length}개 · 메모를 파일 한 개(약 ${mb(size)})로 저장해요.</p>${canLock?`<div class="tip">🔒 캡처와 메모가 들어 있어서 비밀번호로 잠가 두면 안전해요. 비밀번호를 잊으면 열 수 없어요.</div><div class="pw"><input type="password" id="bpw" autocapitalize="off" spellcheck="false" maxlength="40" autocomplete="new-password" placeholder="${PW_HINT}" aria-label="${PW_HINT}" enterkeyhint="done"><button type="button" class="go2" data-pw="bpw" aria-pressed="false">보기</button></div><div class="tip hide" id="berr" role="alert"></div>`:''}<div class="tip">휴대폰을 바꾸거나 앱을 지운 뒤에 '백업 불러오기'로 그대로 옮길 수 있어요. 드라이브 같은 다른 곳에 옮겨 두면 더 안전해요.</div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">저장하기</button></div>`,
+  (sh,o)=>sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.pw||b.classList.contains('shx'))return;
    if(b.dataset.ok){const v=canLock?(sh.querySelector('#bpw').value||''):'';if(v&&!pwCheck(v,m=>{const er=sh.querySelector('#berr');er.textContent=m;er.classList.remove('hide')}))return;o.close();makeBackup(its,v);return}
    o.close()}))}
 let bakLocked=false;
 async function makeBackup(its,pw){if(busy)return;busy=true;bakLocked=!!pw;
- try{await flushDel();
+ try{
   let kk=null,salt=null;
   if(pw){try{salt=crypto.getRandomValues(new Uint8Array(16));kk=await LOCK.key(pw,salt,LOCK.IT)}
    catch(e){toast('이 폰에서는 잠글 수 없어요. 비밀번호 칸을 비우면 잠그지 않고 저장돼요');return}}
@@ -455,7 +500,7 @@ const bakBad=()=>toast('쏙 백업 파일(.ssok)이 아니거나 망가진 파�
 // 잠근 백업: 비밀번호를 받아 머리글을 열고, 캡처는 불러올 때 한 장씩 열어요
 function lockedBackup(file){
  if(!LOCK.ok()){toast('이 폰에서는 잠근 백업을 열 수 없어요');return}
- sheet(`<h3>잠근 백업이에요</h3><p>백업할 때 넣은 비밀번호를 넣어 주세요.</p><input type="password" id="rpw" maxlength="40" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호" enterkeyhint="done"><div class="tip hide" id="rerr" role="alert"></div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">열기</button></div>`,(sh,o)=>{
+ sheet(`<h3>잠근 백업이에요</h3><p>백업할 때 넣은 비밀번호를 넣어 주세요.</p><div class="pw"><input type="password" id="rpw" autocapitalize="off" spellcheck="false" maxlength="40" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호" enterkeyhint="done"><button type="button" class="go2" data-pw="rpw" aria-pressed="false">보기</button></div><div class="tip hide" id="rerr" role="alert"></div><div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">열기</button></div>`,(sh,o)=>{
   const inp=sh.querySelector('#rpw'),say=m=>{const er=sh.querySelector('#rerr');er.textContent=m;er.classList.toggle('hide',!m)};setTimeout(()=>{try{inp.focus()}catch(e){}},120);let wait=false;
   const go=async()=>{if(wait)return;const pw=inp.value;if(!pw){say('비밀번호를 넣어 주세요');return}
    wait=true;
@@ -473,7 +518,7 @@ function lockedBackup(file){
     h.base=16+il+hl;o.close();useBackup(file,h,k)}
    catch(e){bakBad()}finally{wait=false}};
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
-  sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;if(b.dataset.ok)go();else o.close()})})}
+  sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;if(b.dataset.pw)return;if(b.dataset.ok)go();else o.close()})})}
 async function readBackup(file){
  if(file.size>BAK_MAX){toast(`백업 파일이 너무 커요 (${mb(file.size)}). ${mb(BAK_MAX)}까지 불러올 수 있어요`);return}
  const bad=bakBad;
@@ -503,14 +548,14 @@ async function useBackup(file,h,k){const bad=bakBad,day=v=>Number.isFinite(v)&&v
  const note=[skip&&`이미 있는 ${skip}장은 건너뛰어요`,broken&&`망가진 ${broken}장은 빼요`].filter(Boolean).join(' · ');
  sheet(`<h3>백업을 불러올까요?</h3><p>${add.length?`캡처 ${add.length}장${newF.length?`과 폴더 ${newF.length}개를`:'을'}`:`폴더 ${newF.length}개를`} 더해요. 지금 있는 캡처와 폴더는 그대로 둬요.</p>${note?`<div class="tip">${note}</div>`:''}<div class="row"><button type="button" class="go2" data-x="1">취소</button><button type="button" class="go" data-ok="1">불러오기</button></div>`,
   (sh,o)=>sh.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.classList.contains('shx'))return;o.close();if(!b.dataset.ok)return;if(busy){toast('지금 하는 일이 끝난 뒤에 다시 해 주세요');return}busy=true;
-   try{if(S.demo)demoOff();await flushDel();let fail=0,cnt=0,brk=0;
+   try{if(S.demo)demoOff();let fail=0,cnt=0,brk=0;
    for(const f of newF){S.folders.push(f);await DB.put('folders',f)}sortF();
    for(const it of add){
     if(k){try{it.full=new Blob([await LOCK.open(k,await it.full.arrayBuffer())],{type:it.full.type});if(it.thumb)it.thumb=new Blob([await LOCK.open(k,await it.thumb.arrayBuffer())],{type:it.thumb.type})}catch(e){brk++;continue}}
     if(!it.thumb){const t=await makeThumb(it.full);if(!t){fail++;continue}it.thumb=t.thumb;if(!it.w){it.w=t.w;it.h=t.h}}
     // 파일 조각이 아니라 실제 내용으로 저장해요 (백업 파일을 지워도 남게)
     it.full=new Blob([await it.full.arrayBuffer()],{type:it.full.type});it.thumb=new Blob([await it.thumb.arrayBuffer()],{type:it.thumb.type});
-    if(!await DB.put('items',it)){fail++;continue}S.items.push(it);if(++cnt%20===0)toast(`불러오는 중… ${cnt}/${add.length}`)}
+    if(!await DB.put('items',it)){fail++;continue}S.trash=S.trash.filter(x=>x.id!==it.id);S.items.push(it);if(++cnt%20===0)toast(`불러오는 중… ${cnt}/${add.length}`)}
    render();toast((add.length?`캡처 ${cnt}장을 불러왔어요`:`폴더 ${newF.length}개를 불러왔어요`)+(fail?` · ${fail}장은 저장 공간이 부족해서 못 했어요`:'')+(brk?` · ${brk}장은 망가져서 뺐어요`:''));
    S.items.forEach(queueOcr);hashOld()}finally{busy=false}}))}
 
@@ -526,11 +571,12 @@ document.body.addEventListener('click',async e=>{const b=e.target.closest('[data
  if(a==='newFolder')return nameSheet('새 폴더 만들기','',async n=>{await addFolder(n);render();toast(`'${n}' 폴더를 만들었어요`)});
  if(a==='quick'){const n=b.dataset.n;if(!S.folders.some(f=>f.name===n))await addFolder(n);render();toast(`'${n}' 폴더를 만들었어요`);return}
  if(a==='fmenu')return folderMenu();
+ if(a==='tri'){const l=inFolder(null);if(l.length)openViewer(l[0].id,l.map(i=>i.id),true);return}
  if(a==='selOn'){S.sel=new Set();render();return}
  if(a==='selOff'){S.sel=null;render();return}
  if(a==='selAll'){const its=listNow();S.sel=S.sel.size===its.length?new Set():new Set(its.map(i=>i.id));render();return}
- if(a==='shot'){if(S.sel){const id=b.dataset.id;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);render()}else openViewer(b.dataset.id);return}
- if(a==='moveSel')return folderPicker(`${S.sel.size}장을 어디로 옮길까요?`,fid=>moveItems([...S.sel],fid));
+ if(a==='shot'){if(S.sel){const id=b.dataset.id;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);render()}else openViewer(b.dataset.id,listNow().map(i=>i.id));return}
+ if(a==='moveSel')return folderPicker(`${S.sel.size}장을 어디로 옮길까요?`,fid=>moveItems([...S.sel],fid),{none:S.items.some(i=>S.sel.has(i.id)&&i.folderId)});
  if(a==='shareSel')return shareItems([...S.sel]);
  if(a==='pdfSel'){const ids=S.sel;return sharePdf(S.items.filter(i=>ids.has(i.id)).sort((x,y)=>y.added-x.added),S.view==='folder'?fname(S.folder):'캡처')}
  if(a==='hmenu')return homeMenu();
@@ -544,8 +590,9 @@ document.body.addEventListener('click',async e=>{const b=e.target.closest('[data
 function goHome(){S.view='home';S.sel=null;render();scrollTo(0,S.homeY)}
 /* 뒤로 가기: 열린 창부터 닫기 */
 window.onBackKey=()=>{if(window.AppInfo&&AppInfo.close())return true;if(stack.length){stack[stack.length-1].close();return true}if(viewer){closeViewer();return true}if(S.sel){S.sel=null;render();return true}if(S.view!=='home'){goHome();return true}return false};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')window.onBackKey()});
-window.addEventListener('pagehide',flushDel);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')window.onBackKey();else if(viewer&&!stack.length&&!/TEXTAREA|INPUT/.test(e.target.tagName)&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))viewer.go(e.key==='ArrowLeft'?-1:1)});
+// 비밀번호 보기
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pw]');if(!b)return;const i=document.getElementById(b.dataset.pw),on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'가리기':'보기';b.setAttribute('aria-pressed',on)});
 window.addEventListener('pagehide',saveMemoNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveMemoNow()});
 // 웹페이지: 휴대폰 '뒤로'를 누르면 창을 닫고, 첫 화면에서만 나가요
 if(!APP){history.pushState({ssok:1},'');window.addEventListener('popstate',()=>{if(window.onBackKey())history.pushState({ssok:1},'');else history.back()})}
@@ -554,7 +601,8 @@ if(!APP){history.pushState({ssok:1},'');window.addEventListener('popstate',()=>{
  if(window.AppInfo)AppInfo.init();
  await DB.open();
  S.folders=await DB.all('folders');sortF();S.items=await DB.all('items');
- {let left=[];try{left=JSON.parse(localStorage.getItem('ssok_del')||'[]')}catch(e){}if(Array.isArray(left)&&left.length){const g=new Set(left.filter(x=>typeof x==='string'));for(const id of g)await DB.del('items',id);S.items=S.items.filter(i=>!g.has(i.id));delMark(null)}}
+ {let left=[];try{left=JSON.parse(localStorage.getItem('ssok_del')||'[]')}catch(e){}if(Array.isArray(left)&&left.length){const g=new Set(left.filter(x=>typeof x==='string'));for(const id of g)await DB.del('items',id);S.items=S.items.filter(i=>!g.has(i.id))}try{localStorage.removeItem('ssok_del')}catch(e){}} // 예전 버전에서 지우던 캡처
+ S.trash=S.items.filter(i=>i.del);S.items=S.items.filter(i=>!i.del);await purge(S.trash.filter(i=>Date.now()-i.del>TRASH_D*864e5));
  {const has=new Set(S.folders.map(f=>f.id));for(const i of S.items)if(i.folderId&&!has.has(i.folderId)){i.folderId=null;saveItem(i)}} // 폴더가 없어진 캡처는 '정리 안 한 캡처'로
  render();
  window.__ready();
