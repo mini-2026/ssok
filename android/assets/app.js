@@ -1,4 +1,6 @@
 /* 쏙: 캡처를 폴더별로 모아 두는 앱. 모든 데이터는 이 기기(IndexedDB)에만 저장해요. */
+/* 이미지로 저장할 때도 우리 글꼴이 쓰이게 미리 불러와요 */
+try{['400 16px NotoKR','700 16px NotoKR','16px AppSym','16px AppEmoji'].forEach(function(f){document.fonts.load(f).catch(function(){})})}catch(e){}
 {
 'use strict';
 /* 화면 색·글자 크기: 정보 창(왼쪽 아래 버전) '화면' 카드에서 바꿈 (모든 앱 같게, 12/21). 화면 색 기본은 밝게 */
