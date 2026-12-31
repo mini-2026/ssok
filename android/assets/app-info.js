@@ -215,8 +215,8 @@
     bakHost.style.cssText = 'position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482000;pointer-events:none';
     document.body.appendChild(bakHost);
     var sr = bakHost.attachShadow ? bakHost.attachShadow({ mode: 'open' }) : bakHost;
-    sr.innerHTML = '<style>:host{all:initial}' +
-      '.b{font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;align-items:center;gap:10px;' +
+    sr.innerHTML = '<style>:host{all:initial}button{font-family:inherit}' +
+      '.b{font:15px/1.5 NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif;display:flex;align-items:center;gap:10px;' +
       'margin:0 10px;padding:12px 14px;border-radius:16px;background:#fffdf2;border:1px solid #F5B400;' +
       'box-shadow:0 6px 20px rgba(0,0,0,.14);color:#16202b;box-sizing:border-box;pointer-events:auto}' +
       '.t{flex:1;min-width:0}.t b{display:block;font-size:15px;font-weight:700}.t small{display:block;color:#4a5664;font-size:13px;margin-top:2px}' +
